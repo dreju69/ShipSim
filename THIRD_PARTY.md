@@ -1,0 +1,25 @@
+# Zasoby innych autorów
+
+## Biblioteka dołączona do repozytorium
+
+- **Three.js** (`src/ShipSimLive/wwwroot/lib/three.module.min.js`), © 2010–2024 three.js authors, licencja MIT –
+  tekst w `src/ShipSimLive/wwwroot/lib/three.LICENSE`.
+
+## Dane pobierane w czasie działania (nie ma ich w repozytorium)
+
+- Mapa: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Kafelki standardowe podlegają
+  [zasadom korzystania](https://operations.osmfoundation.org/policies/tiles/); przy intensywnym lub zbiorowym użyciu
+  trzeba zmienić adres w `wwwroot/js/tiles.js` na własny serwer kafelków.
+- Znaki nawigacyjne: [OpenSeaMap](https://www.openseamap.org/) oraz dane OpenStreetMap przez Overpass API.
+- Podkłady do wyboru: styl HOT (OpenStreetMap France) i [OpenTopoMap](https://opentopomap.org/) (CC-BY-SA).
+
+## Publikacje, z których pochodzą dane i wzory
+
+Repozytorium zawiera same wartości liczbowe i wzory, bez tekstów i rysunków z publikacji.
+
+- Yasukawa H., Yoshimura Y., *Introduction of MMG standard method for ship maneuvering predictions*,
+  J. Mar. Sci. Technol. 20 (2015) 37–52 – model MMG, KVLCC2.
+- Dai K., Li Y., Polish Maritime Research 2019 nr 4 – dane i wyniki porównawcze KVLCC2.
+- Kołodziej R., Hoffmann P., Polish Maritime Research 2(110) 2021, 46–53 – KCS.
+- SIMMAN 2020, Case 3.2 (MARIN) – charakterystyka śruby KCS.
+- Kijima K. i in., MARSIM & ICSM 90; Rotteveel E., praca magisterska, TU Delft 2013 – płytka woda.

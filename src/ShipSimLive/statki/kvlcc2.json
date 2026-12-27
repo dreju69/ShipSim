@@ -1,0 +1,33 @@
+{
+  "_opis": "KVLCC2 – zbiornikowiec wzorcowy, skala rzeczywista. Wspolczynniki bezwymiarowe wg MMG (1/2 rho L d U^2).",
+  "_zrodlo": "Yasukawa H., Yoshimura Y., J. Mar. Sci. Technol. 20 (2015) 37-52; tab. 1 i 5 w Dai K., Li Y., PMRes 2019 nr 4 (cytuja ten artykul).",
+  "_potwierdzone": "wymiary, wypornosc, xG, Dp, Hr, Ar, MxNd, MyNd, JzNd, Tp, Wp0, K0-K2, C1, C2, Tr, AH, XhNd, Eps, Kappa, LrNd, Gamma, FAlpha, Kzz, predkosc steru; R0 i 16 pochodnych kadluba (Xvv...Nrrr) – tab. 3 zrodla, skala modelu, sprawdzone 13 XII 2026",
+  "_niepotwierdzone": "XpNd = -0,48 (nie ma go w zrodle); R0 dla skali rzeczywistej nierozstrzygniete",
+  "_zalozone": "EngineRampS; ruch wstecz (Astern*: napor wstecz 0,6 naporu naprzod, obroty wstecz do 0,7 obrotow eksploatacyjnych, skutecznosc steru opływanego od rufy 0,7); czesc nadwodna (Loa, WindArea*, WindC*, WindLeverNd, WindCpShiftNd); wzmocnienia autopilota (Kd = 2 L/U0, Ti = 7,5 L/U0)",
+
+  "Name": "KVLCC2 (skala rzeczywista)", "ServiceSpeedKn": 15.5, "EngineRampS": 90.0,
+
+  "AsternThrustFactor": 0.6, "AsternRpmFraction": 0.7, "AsternRudderFactor": 0.7,
+
+  "ApKp": 2.0, "ApKd": 80.0, "ApTi": 300.0,
+
+  "Rho": 1025.0,
+
+  "Lpp": 320.0, "B": 58.0, "D": 20.8, "Volume": 312622.0, "XG": 11.2, "Kzz": 0.25,
+
+  "MxNd": 0.022, "MyNd": 0.223, "JzNd": 0.011,
+
+  "R0": 0.022, "Xvv": -0.04, "Xvr": 0.002, "Xrr": 0.011, "Xvvvv": 0.771,
+
+  "Yv": -0.315, "Yr": 0.083, "Yvvv": -1.607, "Yvvr": 0.379, "Yvrr": -0.391, "Yrrr": 0.008,
+
+  "Nv": -0.137, "Nr": -0.049, "Nvvv": -0.03, "Nvvr": -0.294, "Nvrr": 0.055, "Nrrr": -0.013,
+
+  "Dp": 9.86, "Tp": 0.22, "Wp0": 0.35, "K0": 0.2931, "K1": -0.2753, "K2": -0.1385, "C1": 2.0, "C2Pos": 1.6, "C2Neg": 1.1, "XpNd": -0.48,
+
+  "Ar": 112.5, "Hr": 15.8, "Tr": 0.387, "AH": 0.312, "XhNd": -0.464, "XrNd": -0.5, "Eps": 1.09, "Kappa": 0.5, "LrNd": -0.71, "GammaNeg": 0.395, "GammaPos": 0.64, "FAlpha": 2.747,
+
+  "RudderRateDegS": 1.76, "RudderMaxDeg": 35.0,
+
+  "Loa": 333.0, "WindAreaFront": 1200.0, "WindAreaSide": 3800.0, "WindCx": 0.7, "WindCy": 0.9, "WindLeverNd": -0.05, "WindCpShiftNd": 0.25
+}

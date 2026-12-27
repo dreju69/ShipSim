@@ -1,0 +1,298 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using ShipSim.Environment;
+using ShipSim.Ship;
+using ShipSimLive;
+using ShipSimLive.Recording;
+using ShipSimLive.Sim;
+
+// ShipSimLive – symulator manewrowy z interfejsem w przeglądarce.
+//   dotnet run                 -> serwer na http://localhost:5080
+//   dotnet run -- --kontrola   -> kontrole przyrządu, bez interfejsu
+
+const double Deg = Math.PI / 180.0;
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+
+string recDir = Path.Combine(Directory.GetCurrentDirectory(), "nagrania");
+string shipDir = Path.Combine(Directory.GetCurrentDirectory(), "statki");
+if (args.Contains("--kontrola")) { SelfTest.RunAll(recDir, shipDir); return; }
+
+Directory.CreateDirectory(recDir);
+SimWorld.Init(shipDir);
+
+// ---------------------------------------------------------------- pętla czasu
+// Co 20 ms czasu rzeczywistego wykonuje tyle kroków po 0,1 s, ile wynika z przyspieszenia.
+Thread loop = new Thread(() =>
+{
+    Stopwatch sw = Stopwatch.StartNew();
+    double last = 0, budget = 0;
+    while (true)
+    {
+        Thread.Sleep(20);
+        double now = sw.Elapsed.TotalSeconds, el = now - last; last = now;
+        lock (SimWorld.Lock)
+        {
+            if (!SimWorld.Running) { budget = 0; continue; }
+            budget += el * SimWorld.TimeScale;
+            int n = Math.Min((int)(budget / SimWorld.Dt), 2000);
+            budget -= n * SimWorld.Dt;
+            for (int i = 0; i < n; i++) SimWorld.Step();
+        }
+    }
+});
+loop.IsBackground = true;
+loop.Start();
+
+// ---------------------------------------------------------------- serwer
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseUrls("http://localhost:5080");
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
+WebApplication app = builder.Build();
+// Bez pamięci podręcznej przeglądarki: stan ma być zawsze świeży, a po zmianie plików interfejsu
+// przeglądarka (zwłaszcza Safari) nie może podać starej wersji.
+app.Use(async (ctx, next) => { ctx.Response.Headers["Cache-Control"] = "no-store"; await next(); });
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers["Cache-Control"] = "no-store" });
+
+app.MapGet("/api/ship", () =>
+{
+    lock (SimWorld.Lock)
+        return new ShipDto(SimWorld.ShipFileName, SimWorld.P.Name, SimWorld.P.Lpp, SimWorld.P.Loa, SimWorld.P.B, SimWorld.P.D,
+                           Engine.ServiceSpeedKn, Engine.AsternSpeedKn, Engine.RpsMax * 60, SimWorld.P.RudderMax / Deg);
+});
+
+app.MapGet("/api/state", () =>
+{
+    lock (SimWorld.Lock)
+    {
+        TrialRow r = SimWorld.CurrentRow();
+        TrialFile.Derived(r, out double sog, out double cog, out double stw, out double drift);
+        return new StateDto(
+            SimWorld.Time, SimWorld.Running, SimWorld.TimeScale,
+            r.X0, r.Y0, TrialFile.Deg360(r.Psi), cog, sog, stw, drift, r.R / Deg * 60,
+            r.Delta / Deg, r.N * 60, r.U / Engine.KnToMs, r.Vm / Engine.KnToMs,
+            SimWorld.PendingOrd.Mode, SimWorld.PendingOrd.Rudder / Deg, TrialFile.Deg360(SimWorld.PendingOrd.Heading),
+            SimWorld.PendingOrd.ApLimit / Deg, SimWorld.PendingOrd.SpeedKn, SimWorld.PendingOrd.Rps * 60,
+            SimWorld.PendingEnv.WindSpeed / Engine.KnToMs, TrialFile.Deg360(SimWorld.PendingEnv.WindDir),
+            SimWorld.PendingEnv.CurrentSpeed / Engine.KnToMs, TrialFile.Deg360(SimWorld.PendingEnv.CurrentDir),
+            SimWorld.Recording, SimWorld.RecName, SimWorld.Rec.Count,
+            stw < 2.0,
+            SimWorld.PendingEnv.Depth, SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth / SimWorld.P.D : 0.0,
+            SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth - SimWorld.P.D : 0.0,
+            ShallowWater.FrH(stw * Engine.KnToMs, SimWorld.Env.Depth), ShallowWater.FrHLimit);
+    }
+});
+
+// Lista statków = pliki *.json w folderze "statki" (bez podfolderów).
+app.MapGet("/api/ships", () =>
+{
+    List<ShipInfo> list = new List<ShipInfo>();
+    foreach (string path in Directory.GetFiles(shipDir, "*.json").OrderBy(f => f))
+    {
+        try { list.Add(new ShipInfo(Path.GetFileName(path), ShipFile.Load(path).Name, "")); }
+        catch (Exception ex) { list.Add(new ShipInfo(Path.GetFileName(path), "", ex.Message)); }
+    }
+    return list;
+});
+
+// Zmiana statku: symulacja wraca do stanu początkowego, nagranie w toku jest odrzucane.
+app.MapPost("/api/ship/select", (ShipSelectIn r) =>
+{
+    if (r.File == null || !Regex.IsMatch(r.File, @"^[A-Za-z0-9_\-]+\.json$")) return Results.BadRequest(new { error = "Niepoprawna nazwa pliku." });
+    lock (SimWorld.Lock)
+    {
+        try { SimWorld.LoadShip(r.File); }
+        catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+    }
+    return Results.Ok();
+});
+
+// Nastawy mostka. Pola pominięte (null) pozostają bez zmian.
+app.MapPost("/api/orders", (OrdersIn o) =>
+{
+    lock (SimWorld.Lock)
+    {
+        if (o.Mode != null) SimWorld.PendingOrd.Mode = o.Mode.Value == 1 ? 1 : 0;
+        if (o.RudderDeg != null) SimWorld.PendingOrd.Rudder = Math.Clamp(o.RudderDeg.Value, -35, 35) * Deg;
+        if (o.HeadingDeg != null) SimWorld.PendingOrd.Heading = o.HeadingDeg.Value * Deg;
+        if (o.ApLimitDeg != null) SimWorld.PendingOrd.ApLimit = Math.Clamp(o.ApLimitDeg.Value, 1, 35) * Deg;
+        if (o.SpeedKn != null)
+        {
+            double kn = Math.Clamp(o.SpeedKn.Value, -Engine.AsternSpeedKn, Engine.ServiceSpeedKn);
+            SimWorld.PendingOrd.SpeedKn = kn;
+            SimWorld.PendingOrd.Rps = Engine.RpsForSpeed(kn);
+        }
+    }
+    return Results.Ok();
+});
+
+app.MapPost("/api/env", (EnvIn e) =>
+{
+    lock (SimWorld.Lock)
+    {
+        if (e.WindKn != null) SimWorld.PendingEnv.WindSpeed = Math.Clamp(e.WindKn.Value, 0, 100) * Engine.KnToMs;
+        if (e.WindDirDeg != null) SimWorld.PendingEnv.WindDir = e.WindDirDeg.Value * Deg;
+        if (e.CurrentKn != null) SimWorld.PendingEnv.CurrentSpeed = Math.Clamp(e.CurrentKn.Value, 0, 10) * Engine.KnToMs;
+        if (e.CurrentDirDeg != null) SimWorld.PendingEnv.CurrentDir = e.CurrentDirDeg.Value * Deg;
+        // głębokość: 0 lub mniej = woda głęboka; płycej niż MinHOverT * T – przyjmuje się tę granicę
+        if (e.DepthM != null)
+            SimWorld.PendingEnv.Depth = e.DepthM.Value > 0
+                ? Math.Clamp(e.DepthM.Value, ShallowWater.MinHOverT * SimWorld.P.D, 10000.0) : 0.0;
+    }
+    return Results.Ok();
+});
+
+// Położenie punktu (0, 0) na mapie – zapisywane w nagraniach (fizyka go nie używa).
+app.MapGet("/api/geo", () =>
+{
+    lock (SimWorld.Lock)
+        return Results.Ok(new { lat = double.IsNaN(SimWorld.GeoLat) ? (double?)null : SimWorld.GeoLat,
+                                lon = double.IsNaN(SimWorld.GeoLon) ? (double?)null : SimWorld.GeoLon });
+});
+app.MapPost("/api/geo", (GeoIn g) =>
+{
+    if (g.Lat == null || g.Lon == null || Math.Abs(g.Lat.Value) > 85 || Math.Abs(g.Lon.Value) > 180) return Results.BadRequest();
+    lock (SimWorld.Lock) { SimWorld.GeoLat = g.Lat.Value; SimWorld.GeoLon = g.Lon.Value; }
+    return Results.Ok();
+});
+
+app.MapPost("/api/sim", (SimIn s) =>
+{
+    lock (SimWorld.Lock)
+    {
+        if (s.Running != null) SimWorld.Running = s.Running.Value;
+        if (s.TimeScale != null) SimWorld.TimeScale = Math.Clamp(s.TimeScale.Value, 0.1, 60);
+    }
+    return Results.Ok();
+});
+
+app.MapPost("/api/reset", (ResetIn r) =>
+{
+    lock (SimWorld.Lock)
+    {
+        SimWorld.Env = SimWorld.PendingEnv;
+        SimWorld.Reset(r.SpeedKn, r.HeadingDeg * Deg);
+    }
+    return Results.Ok();
+});
+
+// ---------------------------------------------------------------- nagrania
+app.MapPost("/api/rec/start", (RecIn r) =>
+{
+    lock (SimWorld.Lock)
+    {
+        SimWorld.RecName = string.IsNullOrWhiteSpace(r.Name) ? "proba" : r.Name.Trim();
+        SimWorld.Rec = new List<TrialRow>();
+        SimWorld.Recording = true;
+    }
+    return Results.Ok();
+});
+
+app.MapPost("/api/rec/stop", () =>
+{
+    lock (SimWorld.Lock)
+    {
+        if (!SimWorld.Recording) return Results.Ok(new { file = "" });
+        SimWorld.Recording = false;
+        if (SimWorld.Rec.Count < 2) return Results.Ok(new { file = "" });
+        string safe = Regex.Replace(SimWorld.RecName, "[^A-Za-z0-9_-]+", "_");
+        string file = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + safe + ".csv";
+        TrialFile.Save(Path.Combine(recDir, file), SimWorld.RecName, SimWorld.Rec, SimWorld.ShipFileName, SimWorld.P);
+        return Results.Ok(new { file });
+    }
+});
+
+app.MapGet("/api/rec/list", () =>
+{
+    List<RecInfo> list = new List<RecInfo>();
+    foreach (string path in Directory.GetFiles(recDir, "*.csv").OrderByDescending(f => f))
+    {
+        string name = "";
+        foreach (string line in File.ReadLines(path).Take(3))
+            if (line.StartsWith("# nazwa: ")) name = line.Substring(9);
+        list.Add(new RecInfo(Path.GetFileName(path), name, new FileInfo(path).Length / 1024));
+    }
+    return list;
+});
+
+app.MapGet("/api/rec/get", (string file) =>
+{
+    if (!Regex.IsMatch(file, @"^[A-Za-z0-9_\-]+\.csv$")) return Results.BadRequest();
+    string path = Path.Combine(recDir, file);
+    if (!File.Exists(path)) return Results.NotFound();
+
+    List<TrialRow> rows = TrialFile.Load(path, out TrialMeta meta);
+    string name = meta.Name;
+    double lpp = meta.Lpp;
+    int n = rows.Count;
+    double[] t = new double[n], x = new double[n], y = new double[n], hdg = new double[n], psi = new double[n];
+    double[] sog = new double[n], stw = new double[n], cog = new double[n], drift = new double[n];
+    double[] rud = new double[n], rot = new double[n], rpm = new double[n], rpmOrd = new double[n];
+    double?[] rudOrd = new double?[n], hdgOrd = new double?[n];
+    double[] wind = new double[n], windDir = new double[n], cur = new double[n], curDir = new double[n];
+    double[] depth = new double[n];
+    for (int i = 0; i < n; i++)
+    {
+        TrialRow r = rows[i];
+        TrialFile.Derived(r, out sog[i], out cog[i], out stw[i], out drift[i]);
+        t[i] = r.T - rows[0].T; x[i] = r.X0; y[i] = r.Y0;
+        hdg[i] = TrialFile.Deg360(r.Psi); psi[i] = r.Psi / Deg;
+        rud[i] = r.Delta / Deg; rot[i] = r.R / Deg * 60; rpm[i] = r.N * 60; rpmOrd[i] = r.RpsOrd * 60;
+        rudOrd[i] = r.Mode == 0 ? r.RudderOrd / Deg : null;
+        // kurs zadany w tej samej, ciągłej skali co kurs (bez skoku 360/0)
+        hdgOrd[i] = r.Mode == 1 ? psi[i] + Autopilot.WrapPi(r.HeadingOrd - r.Psi) / Deg : null;
+        wind[i] = r.WindSpeed / Engine.KnToMs; windDir[i] = TrialFile.Deg360(r.WindDir);
+        cur[i] = r.CurSpeed / Engine.KnToMs; curDir[i] = TrialFile.Deg360(r.CurDir);
+        depth[i] = r.Depth;
+    }
+    // Ponowne przeliczenie – z danymi statku, na którym wykonano próbę (z jego aktualnego pliku).
+    double? ePos = null, ePsiDeg = null;
+    string resimNote = "";
+    string shipPath = Path.Combine(shipDir, meta.ShipFile);
+    if (!Regex.IsMatch(meta.ShipFile, @"^[A-Za-z0-9_\-]+\.json$") || !File.Exists(shipPath)) resimNote = "brak pliku statku " + meta.ShipFile;
+    else
+    {
+        try
+        {
+            ShipParams sp = ShipFile.Load(shipPath);
+            lock (SimWorld.Lock)      // tablica obrotów i czas narastania należą do statku wczytanego w symulatorze
+            {
+                if (meta.ShipFile != SimWorld.ShipFileName) resimNote = "do kontroli trzeba wybrać w symulatorze statek " + meta.ShipFile;
+                else { TrialFile.Resimulate(rows, sp, out double a, out double b); ePos = a; ePsiDeg = b / Deg; }
+            }
+        }
+        catch (Exception ex) { resimNote = ex.Message; }
+    }
+    return Results.Ok(new
+    {
+        file, name, lpp, t, x, y, hdg, psi, sog, stw, cog, drift, rud, rudOrd, hdgOrd, rot, rpm, rpmOrd,
+        wind, windDir, cur, curDir, depth,
+        lat0 = double.IsNaN(meta.Lat0) ? (double?)null : meta.Lat0, lon0 = double.IsNaN(meta.Lon0) ? (double?)null : meta.Lon0,
+        metrics = TrialAnalysis.Compute(rows, lpp),
+        shipName = meta.ShipName, shipFile = meta.ShipFile, loa = meta.Loa, b = meta.B,
+        resimPosErr = ePos, resimHdgErrDeg = ePsiDeg, resimNote
+    });
+});
+
+Console.WriteLine("ShipSimLive: http://localhost:5080   (Ctrl+C kończy)");
+app.Run();
+
+// ---------------------------------------------------------------- dane wymieniane z interfejsem
+record ShipDto(string File, string Name, double Lpp, double Loa, double B, double Draught, double MaxSpeedKn, double AsternSpeedKn, double MaxRpm, double MaxRudderDeg);
+record StateDto(double T, bool Running, double TimeScale,
+    double X, double Y, double Hdg, double Cog, double Sog, double Stw, double Drift, double Rot,
+    double Rudder, double Rpm, double UKn, double VKn,
+    int Mode, double RudderOrd, double HeadingOrd, double ApLimit, double SpeedOrd, double RpmOrd,
+    double WindKn, double WindDir, double CurrentKn, double CurrentDir,
+    bool Recording, string RecName, int RecRows, bool LowSpeed,
+    double DepthM, double HOverT, double UkcM, double FrH, double FrHLimit);
+record OrdersIn(int? Mode, double? RudderDeg, double? HeadingDeg, double? ApLimitDeg, double? SpeedKn);
+record EnvIn(double? WindKn, double? WindDirDeg, double? CurrentKn, double? CurrentDirDeg, double? DepthM);
+record SimIn(bool? Running, double? TimeScale);
+record ResetIn(double SpeedKn, double HeadingDeg);
+record RecIn(string? Name);
+record ShipSelectIn(string? File);
+record GeoIn(double? Lat, double? Lon);
+record ShipInfo(string File, string Name, string Error);
+record RecInfo(string File, string Name, long SizeKb);

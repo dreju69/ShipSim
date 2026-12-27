@@ -1,0 +1,49 @@
+// Łączność z serwerem (fizyka w C#): stan 10 razy na sekundę, nastawy, środowisko.
+// Między odczytami położenie jest przewidywane z prędkości, żeby obraz 3D i radar płynęły równo.
+
+import { KN, D2R, wrap360 } from './geo.js';
+
+export const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+export const sim = {
+  ship: { loa: 333, b: 58, lpp: 320, draught: 20.8, maxSpeedKn: 15.5, asternSpeedKn: 8, maxRpm: 80, maxRudderDeg: 35, name: '' },
+  st: null,            // ostatni stan z serwera
+  at: 0,               // performance.now() odczytu
+  online: false,
+  listeners: new Set(),
+};
+export const onState = fn => sim.listeners.add(fn);
+
+export async function loadShip() {
+  const r = await fetch('/api/ship', { cache: 'no-store' });
+  sim.ship = await r.json();
+  return sim.ship;
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    sim.st = await r.json(); sim.at = performance.now(); sim.online = true;
+    sim.listeners.forEach(fn => fn(sim.st));
+  } catch { sim.online = false; }
+  setTimeout(poll, 100);
+}
+export function startPolling() { poll(); }
+
+// Pozycja przewidziana na chwilę bieżącą (n, e w m; hdg w °; t w s czasu symulacji).
+export function pose() {
+  const s = sim.st;
+  if (!s) return { n: 0, e: 0, hdg: 0, t: 0, cog: 0, sog: 0 };
+  const dt = s.running ? Math.min(0.5, (performance.now() - sim.at) / 1000) * s.timeScale : 0;
+  const v = s.sog * KN;
+  return {
+    n: s.x + v * Math.cos(s.cog * D2R) * dt,
+    e: s.y + v * Math.sin(s.cog * D2R) * dt,
+    hdg: wrap360(s.hdg + s.rot / 60 * dt),
+    t: s.t + dt, cog: s.cog, sog: s.sog,
+  };
+}
+
+export const orders = o => post('/api/orders', o);
+export const env = o => post('/api/env', o);
+export const run = o => post('/api/sim', o);

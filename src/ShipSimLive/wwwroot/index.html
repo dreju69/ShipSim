@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>ShipSim 2027 – symulator manewrowy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("shipsim.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="mode-setup">
+
+<!-- ================================================================ USTAWIENIA -->
+<div id="setup">
+  <header class="top">
+    <div class="logo">⚓</div>
+    <div><h1>ShipSim 2027</h1><div class="sub">Symulator manewrowy · model MMG (3 stopnie swobody) · mapa OSM/OpenSeaMap</div></div>
+    <span class="sp"></span>
+    <a class="btn" href="analiza.html">📈 Analiza nagrań</a>
+    <button class="btn" id="helpBtn">📖 Pomoc</button>
+  </header>
+  <div class="setup-main">
+    <aside class="setup-panel">
+      <p class="cap">Statek i start</p>
+      <details open class="card"><summary>🚢 <b>Statek</b> <span class="sum" id="sumShip"></span></summary>
+        <label>Statek <select id="shipSel"></select></label>
+        <p class="note" id="shipInfo"></p>
+      </details>
+      <details open class="card"><summary>📍 <b>Start</b> <span class="sum" id="sumStart"></span></summary>
+        <label>Miejsce <select id="placeSel"></select></label>
+        <div class="row2">
+          <label>Kurs (°) <input type="number" id="stHdg" min="0" max="359" step="1"></label>
+          <label>Prędkość po wodzie (w) <input type="number" id="stSpd" min="0" max="20" step="0.5"></label>
+        </div>
+        <p class="note" id="stPos"></p>
+        <p class="hint">Kliknij na mapie, aby postawić statek w innym miejscu. Przeciągnij mapę, kółkiem zmieniaj skalę.</p>
+      </details>
+      <p class="cap">Warunki</p>
+      <details open class="card"><summary>🧭 <b>Wiatr</b> <span class="sum" id="sumWind"></span></summary>
+        <div class="windbox">
+          <canvas id="windRose" width="110" height="110"></canvas>
+          <div>
+            <label>Z kierunku (°) <input type="number" id="wDir" min="0" max="359" step="5" value="240"></label>
+            <label>Prędkość (w) <input type="number" id="wKn" min="0" max="80" step="1" value="0"></label>
+          </div>
+        </div>
+        <div class="chips"><button data-wind="0">Cisza</button><button data-wind="12">Umiarkowany</button><button data-wind="22">Silny</button><button data-wind="35">Sztorm</button></div>
+      </details>
+      <details class="card"><summary>🌊 <b>Prąd i głębokość</b> <span class="sum" id="sumCur"></span></summary>
+        <div class="row2">
+          <label>Prąd w kierunku (°) <input type="number" id="cDir" min="0" max="359" step="5" value="0"></label>
+          <label>Prędkość prądu (w) <input type="number" id="cKn" min="0" max="6" step="0.1" value="0"></label>
+        </div>
+        <label>Głębokość wody (m, 0 = woda głęboka) <input type="number" id="depth" min="0" max="500" step="0.5" value="0"></label>
+        <p class="note">Prąd i głębokość są jednorodne na całym obszarze (tak liczy model). Mapa OSM nie zawiera głębokości.</p>
+      </details>
+      <details class="card"><summary>🌙 <b>Światło i pogoda</b> <span class="sum" id="sumWx"></span></summary>
+        <label>Pora dnia <select id="tod"><option value="day">Dzień</option><option value="dusk">Zmierzch</option><option value="night">Noc</option></select></label>
+        <div class="row2">
+          <label>Widzialność (km) <input type="number" id="vis" min="0.3" max="40" step="0.5" value="15"></label>
+          <label>Stan morza (0–6) <input type="number" id="sea" min="0" max="6" step="1" value="2"></label>
+        </div>
+        <label>Opady <select id="rain"><option value="0">brak</option><option value="0.4">deszcz</option><option value="0.8">ulewa</option></select></label>
+        <p class="note">Stan morza, opady i widzialność zmieniają obraz 3D i radaru, nie fizykę statku.</p>
+      </details>
+      <details class="card"><summary>🛳 <b>Ruch statków</b> <span class="sum" id="sumTr"></span></summary>
+        <label>Liczba statków w pobliżu <input type="number" id="trN" min="0" max="16" step="1" value="5"></label>
+        <p class="note">Inne statki płyną ze stałą prędkością i omijają ląd. Nie mają modelu hydrodynamicznego.</p>
+      </details>
+      <p class="cap">Wygląd</p>
+      <details open class="card"><summary>🎨 <b>Kolorystyka interfejsu</b> <span class="sum" id="sumTheme"></span></summary>
+        <label>Zestaw kolorów <select id="themeSel"></select></label>
+        <div class="swatches" id="themeSw"></div>
+        <p class="note">Dotyczy mostka i analizy nagrań. Barwy mapy ENC oraz kolory burt i alarmów są zawsze takie same.</p>
+      </details>
+    </aside>
+    <div class="setup-map"><canvas id="setupChart"></canvas><div class="chartbar"><span id="layersSetup"></span></div><div class="maptip" id="setupTip"></div></div>
+  </div>
+  <footer class="setup-foot">
+    <span class="chip" id="fShip"></span><span class="chip" id="fStart"></span><span class="chip" id="fWind"></span><span class="chip" id="fTod"></span>
+    <span class="sp"></span>
+    <span class="note" id="srvNote"></span>
+    <button class="btn" id="resumeBtn" style="display:none">↩ Wróć do trwającej symulacji</button>
+    <button class="btn primary" id="startBtn">Rozpocznij symulację</button>
+  </footer>
+</div>
+
+<!-- ================================================================ SYMULACJA -->
+<div id="simview">
+  <div id="stage" class="v-split">
+    <div id="v3d"><canvas id="tape"></canvas>
+      <div class="viewbar">
+        <button data-cam="port">Lewe skrzydło</button><button data-cam="ahead" class="on">Naprzód</button><button data-cam="stbd">Prawe skrzydło</button>
+        <button data-cam="astern">Rufa</button><button data-cam="outside">Z zewnątrz</button><button id="binoc" title="Lornetka (B)">🔭</button>
+      </div>
+    </div>
+    <div id="vchart"><canvas id="chart"></canvas>
+      <div class="chartbar">
+        <button id="zIn">+</button><button id="zOut">−</button>
+        <button id="orient" title="Orientacja mapy">Północ ↑</button>
+        <button id="followBtn" class="on">Śledź</button>
+        <span id="layersBridge"></span>
+        <label><input type="checkbox" id="predOn" checked> prognoza</label>
+      </div>
+      <div class="cursor" id="cursorInfo"></div>
+    </div>
+    <canvas id="relwind" title="Wiatr pozorny (strzałka) i rzeczywisty (kółko)"></canvas>
+    <div class="viewsel">
+      <button data-view="chart">Mapa</button><button data-view="split" class="on">Podział</button><button data-view="bridge">Mostek</button>
+      <button id="radarBtn" class="on">Radar</button>
+    </div>
+    <div id="radar" class="float"></div>
+    <div id="alerts"></div>
+    <div id="loading" class="toast"></div>
+    <div id="notice" class="toast notice" hidden></div>
+  </div>
+
+  <aside id="console">
+    <div class="bar">
+      <span class="clock" id="clock">00:00:00</span>
+      <button id="runBtn" title="Pauza / start (spacja)">❚❚</button>
+      <select id="scaleSel" title="Tempo"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>30</option><option>60</option></select>
+      <button id="recBtn" title="Nagrywanie próby"><span class="recdot"></span> REC<span id="recT"></span></button>
+      <button id="endBtn">Zakończ</button>
+    </div>
+    <div class="shipline" id="shipLine"></div>
+
+    <div class="panel log">
+      <div class="trans"><span>◀</span><b id="lBow">–</b><span>▶</span><i>dziób poprzecznie (w)</i></div>
+      <div class="long"><span>▲</span><b id="lLong">–</b><span>▼</span><i>wzdłużnie po wodzie (w)</i></div>
+      <div class="trans"><span>◀</span><b id="lStern">–</b><span>▶</span><i>rufa poprzecznie (w)</i></div>
+      <div class="trio">
+        <div><b id="lHdg">–</b><i>HDG °</i></div><div><b id="lCog">–</b><i>COG °</i></div><div><b id="lSog">–</b><i>SOG w</i></div>
+      </div>
+      <div class="trio small">
+        <div><b id="lStw">–</b><i>STW w</i></div><div><b id="lRot">–</b><i>ROT °/min</i></div><div><b id="lDrift">–</b><i>dryf °</i></div>
+      </div>
+      <div class="trio small sounder">
+        <div><b id="lDepth">–</b><i>głębokość m</i></div><div><b id="lUkc">–</b><i>UKC m</i></div><div><b id="lHt">–</b><i>h/T</i></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>STER <span class="tag" id="modeTag"></span></h3>
+        <canvas id="wheel" class="g-wheel"></canvas>
+        <div class="rudbtn">
+          <button data-r="-35">35</button><button data-r="-20">20</button><button data-r="-10">10</button><button data-r="-5">5</button>
+          <button data-r="5">5</button><button data-r="10">10</button><button data-r="20">20</button><button data-r="35">35</button>
+        </div>
+        <button class="wide" id="midBtn">ZERO (ster prosto)</button>
+      </div>
+      <div class="panel">
+        <h3>MASZYNA</h3>
+        <canvas id="telegraph" class="g-tel"></canvas>
+        <div class="rpm"><b id="rpmVal">–</b> obr/min<br><span id="telLbl" class="note"></span></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>KURS</h3>
+        <canvas id="compass" class="g-comp"></canvas>
+        <div class="apset">
+          <button data-h="-5">−5</button><button data-h="-1">−1</button>
+          <button id="apBtn" title="Autopilot: włącz / wyłącz (A)">AP –––</button>
+          <button data-h="1">+1</button><button data-h="5">+5</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>PRĘDKOŚĆ KĄTOWA</h3>
+        <canvas id="rotG" class="g-arc"></canvas>
+        <div class="big" id="rotBig">–</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>WYCHYLENIE STERU <span class="tag" id="rudSet"></span></h3>
+      <canvas id="rudG" class="g-arc wide"></canvas>
+    </div>
+
+
+
+    <details class="panel">
+      <summary><h3>ŚRODOWISKO W TRAKCIE PRÓBY</h3></summary>
+      <div class="envrow"><span>Wiatr z</span><input type="number" id="eWDir" min="0" max="359" step="5"><span>° ·</span><input type="number" id="eWKn" min="0" max="80" step="1"><span>w</span></div>
+      <div class="envrow"><span>Prąd do</span><input type="number" id="eCDir" min="0" max="359" step="5"><span>° ·</span><input type="number" id="eCKn" min="0" max="6" step="0.1"><span>w</span></div>
+      <div class="envrow"><span>Głębokość</span><input type="number" id="eDepth" min="0" max="500" step="0.5"><span>m (0 = głęboka)</span></div>
+      <div class="envrow"><span>Ruch statków</span><input type="number" id="eTr" min="0" max="16" step="1"><button id="eApply">Zastosuj</button></div>
+    </details>
+    <details class="panel">
+      <summary><h3>NAGRYWANIE</h3></summary>
+      <div class="envrow"><span>Nazwa</span><input type="text" id="recName" value="proba" style="flex:1"></div>
+      <p class="note" id="recInfo">Nagranie zapisuje się do folderu „nagrania”; analiza: <a href="analiza.html" target="_blank">Analiza nagrań</a>.</p>
+    </details>
+    <p class="note keys">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1°, spacja pauza, 1/2/3 widok, R radar, B lornetka</p>
+  </aside>
+</div>
+
+<dialog id="help">
+  <h2>ShipSim 2027 – pomoc</h2>
+  <p><b>Co jest liczone:</b> ruch własnego statku – model MMG (kadłub, śruba, ster, maszyna sterowa, napęd, wiatr, prąd jednorodny i płytka woda o stałej głębokości) w programie C#, krok 0,1 s. Interfejs tylko wysyła nastawy i rysuje.</p>
+  <p><b>Co jest tylko obrazem:</b> mapa (OpenStreetMap przekolorowana na barwy ENC, bez głębokości), znaki nawigacyjne (OpenSeaMap / OpenStreetMap), ruch innych statków (stała prędkość, omijanie lądu), fale i kołysanie w 3D, zakłócenia radaru. Głębokość jest jedna dla całego akwenu (wpisana w ustawieniach), nie z mapy. Model nie zna efektu brzegu ani holowników.</p>
+  <p><b>Ląd:</b> maska lądu powstaje z kolorów mapy OSM. Kontakt kadłuba z lądem jest sygnalizowany, ale statek się nie zatrzymuje. Mosty nad wodą mogą dać fałszywy alarm.</p>
+  <p><b>Radar:</b> kliknij echo statku, aby śledzić je ARPA (wektor po ok. 30 s). EBL i VRM: kliknij przycisk, potem przeciągnij po ekranie radaru. Kółko myszy zmienia zakres.</p>
+  <p><b>Widok 3D:</b> przeciągnij, aby rozejrzeć się; kółko zmienia pole widzenia; dwuklik wraca do kierunku widoku. „Z zewnątrz”: przeciąganie obraca, kółko przybliża.</p>
+  <p><b>Sieć:</b> mapa, ląd w 3D, echa lądu i pławy pobierają dane z serwerów OpenStreetMap, OpenSeaMap i Overpass, więc potrzebny jest dostęp do internetu.</p>
+  <p class="note">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1° (z Shift ±5°), spacja pauza, 1/2/3 widok, R radar, B lornetka.</p>
+  <form method="dialog"><button class="btn primary">Zamknij</button></form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

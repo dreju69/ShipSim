@@ -1,0 +1,34 @@
+{
+  "_opis": "KCS (kontenerowiec wzorcowy KRISO, 3600 TEU), skala rzeczywista. Wspolczynniki bezwymiarowe wg MMG (1/2 rho L d U^2).",
+  "_zrodlo": "Kadlub, masy dodane, sruba-ster: Kolodziej R., Hoffmann P., Polish Maritime Research 2(110) 2021, s. 46-53, tab. 1, 4 (kolumna JASNAOE – badania na uwiezi, raport komitetu P-29 JASNAOE 2013), 5. Krzywa K_T(J): badanie swobodnej sruby KCS w MARIN (sruba 5533R, P/D 0,997), SIMMAN 2020, Case 3.2 – dopasowanie K0 + K1 J + K2 J^2 do 22 punktow J = 0...1,05, najwiekszy blad 0,004.",
+  "_przeliczenie": "Zrodlo podaje pochodne w funkcji kata dryfu beta; v' = -beta, wiec przy nieparzystych potegach beta zmiana znaku (Yv = -Y_b, Yvvv = -Y_bbb, Yvrr = -Y_brr, Xvr = -X_br, Nv = -N_b, Nvvv = -N_bbb, Nvrr = -N_brr), przy parzystych bez zmiany. Mas dodanych NIE odjeto (Yr, Xvr jak w zrodle): z odjeciem cyrkulacja i zygzak odbiegaja od tab. 6 zrodla, bez odjecia zgadzaja sie (patrz _kontrola).",
+  "_potwierdzone": "wymiary, wypornosc, xG, Kzz, Dp, Ar, Hr, predkosc steru, MxNd, MyNd, JzNd, R0, 16 pochodnych kadluba, Tp, Wp0, XpNd, Tr, AH, XhNd, LrNd, XrNd, Eps, Kappa, Gamma, FAlpha, ServiceSpeedKn (24 w = predkosc badan); K0-K2 z danych MARIN (odczyt tabeli do sprawdzenia z PDF)",
+  "_zalozone": "C1, C2Pos = C2Neg = 1,0 (brak zmiany strumienia nadazajacego w dryfie – zrodlo nie podaje C1, C2; z tym zalozeniem wyniki zgadzaja sie ze zrodlem); RudderMaxDeg 35; EngineRampS; ruch wstecz (Astern* jak dla KVLCC2); czesc nadwodna (Loa, WindArea*, WindC*, WindLeverNd, WindCpShiftNd – oszacowanie dla kontenerowca z ladunkiem na pokladzie, KCS nie ma zdefiniowanej nadbudowy); wzmocnienia autopilota (Kd = 2 L/U0, Ti = 7,5 L/U0)",
+  "_kontrola": "Tab. 6 zrodla (symulacja, dane JASNAOE): cyrkulacja 35 st. PB: AD 3,1 L, DT 3,0 L, D ustalona 2,4 L, U/U0 0,36; zygzak 10/10: 9,3 / 11,1 st.; 20/20: 17,2 / 13,0 st. Ten plik (rownania ShipSim.Core przeniesione do Pythona, n = 112,1 obr/min przy 24 w): AD 3,05 L, DT 2,96 L, D 2,34 L, U/U0 0,36; 10/10: 9,6 / 11,1; 20/20: 17,7 / 13,3.",
+
+  "Name": "KCS (skala rzeczywista)", "ServiceSpeedKn": 24.0, "EngineRampS": 90.0,
+
+  "AsternThrustFactor": 0.6, "AsternRpmFraction": 0.7, "AsternRudderFactor": 0.7,
+
+  "ApKp": 2.0, "ApKd": 37.0, "ApTi": 140.0,
+
+  "Rho": 1025.0,
+
+  "Lpp": 230.0, "B": 32.2, "D": 10.8, "Volume": 52030.0, "XG": -3.4, "Kzz": 0.25,
+
+  "MxNd": 0.013, "MyNd": 0.138, "JzNd": 0.006,
+
+  "R0": 0.0139, "Xvv": -0.0549, "Xvr": 0.1084, "Xrr": -0.012, "Xvvvv": -0.0417,
+
+  "Yv": -0.2252, "Yr": 0.0398, "Yvvv": -1.7179, "Yvvr": -0.4832, "Yvrr": -0.8341, "Yrrr": -0.005,
+
+  "Nv": -0.1111, "Nr": -0.0465, "Nvvv": -0.1751, "Nvvr": -0.6167, "Nvrr": -0.0512, "Nrrr": -0.0387,
+
+  "Dp": 7.9, "Tp": 0.179, "Wp0": 0.274, "K0": 0.4717, "K1": -0.3049, "K2": -0.1384, "C1": 2.0, "C2Pos": 1.0, "C2Neg": 1.0, "XpNd": -0.491,
+
+  "Ar": 45.5, "Hr": 9.9, "Tr": 0.161, "AH": 0.448, "XhNd": -0.444, "XrNd": -0.5, "Eps": 0.944, "Kappa": 0.583, "LrNd": -0.751, "GammaNeg": 0.395, "GammaPos": 0.237, "FAlpha": 2.998,
+
+  "RudderRateDegS": 2.32, "RudderMaxDeg": 35.0,
+
+  "Loa": 243.0, "WindAreaFront": 700.0, "WindAreaSide": 4400.0, "WindCx": 0.6, "WindCy": 0.9, "WindLeverNd": 0.0, "WindCpShiftNd": 0.25
+}

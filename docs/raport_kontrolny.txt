@@ -1,0 +1,99 @@
+Statek: KVLCC2 (skala rzeczywista) (kvlcc2.json), Lpp = 320 m; obroty przy 15.5 w: 106.7 obr/min
+
+K0. Plik statki/kvlcc2.json wobec danych wpisanych w kod (Kvlcc2.Create), pole po polu
+        pól: 75, różnych: 0
+
+K1. Cyrkulacja 35° w prawo nagrana w pętli symulatora i policzona analizą nagrania,
+    porównana z próbą wsadową z etapu 1 (ShipSim.Core, TurningCircle)
+        wielkość           nagranie   próba wsadowa
+        AD/L                  3.028      3.028
+        przesunięcie/L        1.272      1.272
+        DT/L                  3.006      3.006
+        średnica ustal./L     2.247      2.247
+
+K2. Prąd jednorodny 2 w na 090°: ta sama cyrkulacja; tor nad dnem minus znos prądu
+    powinien pokryć się z torem z K1 (własność modelu, nie wynik)
+        największa różnica torów po odjęciu znosu: 3.59E-011 m
+        nad dnem: AD/L 3.028, DT/L 4.102 (bez prądu 3.028, 3.006)
+
+K3. Wiatr: kurs 000° na autopilocie, wiatr z 090° (z prawej burty), stan po 40 min
+    (dryf ujemny = znos w lewo, czyli z wiatrem; ster ujemny = w lewo)
+        wiatr[m/s]  V[w]   dryf[°]  ster[°]  odchyłka kursu[°]
+               0   15.50     0.00     0.00      0.00
+              10   15.42    -0.15    -0.25      0.00
+              20   15.35    -0.44    -1.10      0.00
+              30   15.25    -0.91    -2.62      0.00
+    To samo przy 5 w (obroty jak dla 5 w na wodzie spokojnej):
+              10    4.92    -0.97    -2.81      0.00
+              20    4.65    -3.89   -12.30      0.00
+
+K4. Zapis -> odczyt -> ponowne przeliczenie próby ze zmianami nastaw, wiatru i prądu
+        nagłówek: statek "KVLCC2 (skala rzeczywista)", plik kvlcc2.json, Lpp 320 m
+        wierszy: 4440, czas 2220 s; największa różnica: pozycja 0.00E+000 m, kurs 0.00E+000°
+
+K5. Zmiana kursu o 30° na autopilocie (15,5 w, limit steru 20°)
+        29° osiągnięte po 136 s; przeregulowanie 1.80°; kurs końcowy 29.990°
+
+K6. Nastawa prędkości -> prędkość ustalona na wodzie spokojnej (po 2 h)
+        nastawa   4.0 w -> 4.002 w
+        nastawa   8.0 w -> 8.000 w
+        nastawa  12.0 w -> 12.000 w
+
+K7. Granica stosowalności: maszyna stop przy wietrze 15 m/s z 090°, ster ręczny 0°, 3 h
+        obliczenia skończone: tak
+        poniżej 2 w po 2073 s; na końcu u = 0.43 w, v = 0.49 w, kurs 140°, największa prędkość kątowa 5.7 °/min
+
+K8. Ruch wstecz (model zastępczy – liczby pokazują zachowanie przyrządu, nie statku)
+    a) największa nastawa wstecz: 8.0 w przy 74.7 obr/min (ograniczenie obrotów)
+       nastawa  -2.0 w -> po 2 h u = -1.955 w, odchyłka kursu 0.00° (autopilot)
+       nastawa  -8.0 w -> po 2 h u = -8.000 w, odchyłka kursu 0.00° (autopilot)
+    b) hamowanie: z prędkości eksploatacyjnej cała wstecz, ster ręczny 0°
+       obroty przez zero po 90 s; statek zatrzymany po 937 s; droga hamowania 3219 m = 10.1 L; zejście z kursu 0 m, zmiana kursu 0.0°
+       (kryterium IMO dla drogi hamowania: 15 L, dla dużych statków do 20 L)
+    c) kierunek działania steru
+       wstecz -7.80 w, ster 20° w prawo, po 5 min: kurs zmienił się o -31.0° (oczekiwane: ujemnie – rufa w prawo, dziób w lewo)
+       ster 20° w prawo przez 30 s (prędkość kątowa -1.8 °/min), potem 35° w lewo: zwrot zatrzymany po 30 s
+       ster 20° w prawo przez 60 s (prędkość kątowa -3.0 °/min), potem 35° w lewo: zwrot zatrzymany po 38 s
+       ster 20° w prawo przez 120 s (prędkość kątowa -4.8 °/min), potem 35° w lewo: zwrot zatrzymany po 76 s
+       ze stanu spoczynku, ster 35° w prawo, nastawa 8 w, po 2 min: kurs 9.8°, u = 0.72 w (oczekiwane: zwrot w prawo od początku)
+    d) autopilot przy ruchu wstecz: nastawa cała wstecz, po 30 min zmiana kursu zadanego o 20°
+       obliczenia skończone: tak; największa odchyłka od kursu 20° w ostatnich 20 min: 180.0°; ster na końcu -20.0°
+       (odchyłka rzędu 180° = autopilot NIE opanowuje zwrotu wstecz przy limicie steru 20°; por. punkt c – ręcznie, sterem 35°, zwrot daje się zatrzymać)
+
+S1. Płytka woda – granica wody głębokiej: Depth = 0 musi dać wyniki identyczne co do bitu,
+    h/T = 50 – praktycznie identyczne
+        pochodne stanu przy Depth = 0: identyczne w 200 z 200 losowych stanów
+        h/T = 50: DT/L 3.016 wobec 3.002 na wodzie głębokiej (różnica 0.47%)
+
+S2. Płytka woda – trend: cyrkulacja 35° w prawo i zygzak 20/20 przy 7 w (obroty samonapędu na danej głębokości),
+    wzory empiryczne (Kijima 1990 z n(N'r) od T/L – tymczasowo; wake Rotteveel 2013 z ograniczeniem). DT ma rosnąć, gdy h/T maleje.
+        h/T    Fr_h   Y'v      Y'r      N'v      N'r      w_P0   AD/L   DT/L   DT/DTgł  zygzak 20/20 [°]
+         głęb.  0.00   -0.315    0.083   -0.137   -0.049  0.350   2.91   3.00    1.00     8.7 /  13.5
+           3.0  0.15   -0.349    0.115   -0.157   -0.058  0.412   3.13   3.29    1.10     7.6 /  12.5
+           1.8  0.19   -0.480    0.082   -0.222   -0.086  0.516   3.51   3.70    1.23     7.6 /  13.1
+           1.5  0.21   -0.640    0.043   -0.302   -0.120  0.600   3.95   4.25    1.41     7.0 /  12.0
+           1.2  0.23   -1.327   -0.049   -0.651   -0.273  0.600   6.04   8.41    2.80     2.1 /   2.6
+        DT rośnie monotonicznie przy malejącym h/T: TAK
+        Odniesienia (KVLCC2, DT/DTgł): Kim i in. 2017 (wzory Ankudinova, nie pomiar): 1,21 / 1,50 / 2,81 przy h/T 1,8 / 1,5 / 1,2;
+        Nguyen, Nguyen, Yoon 2020 (próby na uwięzi CWNU, ok. 7 w): +46% przy h/T 1,2.
+
+S3. Płytka woda – tabela pomiarowa w pliku statku: wczytanie, interpolacja w T/h, odrzucenie błędnej tabeli
+        mnożnik Y'v przy h/T 3,0 / 1,5 / 1,2 / 1,1: 1.5000 / 2.0000 / 4.0000 / 4.0000  (oczekiwane 1,5000 / 2,0000 / 4,0000 / 4,0000)
+        mnożnik N'r przy h/T 1,5 (punkt 1,2 = 3,0, liniowo w T/h od 1 przy T/h = 0): 2.6000  (oczekiwane 2,6000)
+        N'v bez danych w tabeli przy ShallowTableOnly: mnożnik 1.0000  (oczekiwany 1,0000)
+        nieznane pole w tabeli: odrzucone – Plik statku shipsim_kontrola_S3.json: Shallow: nieznane pole Foo;
+
+S4. Płytka woda w symulatorze: nagranie ze zmianą głębokości -> zapis -> odczyt -> ponowne przeliczenie
+        wierszy: 2040, głębokość w ostatnim wierszu 27.04 m (zadana 27.04 m); największa różnica: pozycja 0.00E+000 m, kurs 0.00E+000°
+
+T.  Próby standardowe każdego statku z folderu statki (woda spokojna, prędkość eksploatacyjna)
+    cyrkulacja 35°: AD/L, DT/L w prawo | w lewo;  zygzak: 1. / 2. przeregulowanie [°]
+    kcs.json  –  KCS (skala rzeczywista), n = 112.1 obr/min
+        cyrkulacja: 3.05, 2.96 | 3.17, 3.18;  zygzak 10/10: 9.7 / 11.2;  20/20: 17.7 / 13.5
+    kvlcc2_model_L7.json  –  KVLCC2 (konfiguracja modelu L7), n = 105.0 obr/min
+        cyrkulacja: 3.13, 3.11 | 3.14, 3.10;  zygzak 10/10: 5.4 / 14.8;  20/20: 12.0 / 17.3
+    kvlcc2.json  –  KVLCC2 (skala rzeczywista), n = 106.7 obr/min
+        cyrkulacja: 3.03, 3.01 | 3.05, 3.02;  zygzak 10/10: 5.4 / 14.0;  20/20: 11.9 / 16.8
+    Odniesienie dla konfiguracji modelu L7 (tab. 6 w Dai i Li, PMRes 2019):
+        symulacja autorów metody: 3.31, 3.36 | 3.26, 3.26;  zygzak 10/10: 5.2 / 15.8;  20/20: 10.9 / 16.8
+        model swobodny (MARIN):   3.25, 3.34 | 3.11, 3.08;  zygzak 10/10: 8.2 / 21.9;  20/20: 13.7 / 14.8

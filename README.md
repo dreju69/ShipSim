@@ -1,0 +1,61 @@
+# ShipSim – symulator manewrowy statku
+
+Symulator ruchu statku na modelu matematycznym MMG (3 stopnie swobody) z mostkiem w przeglądarce:
+mapa w barwach ENC, radar z ARPA, widok 3D i przyrządy nawigacyjne. Obliczenia wykonuje program w C# (.NET 10),
+więc działa tak samo na Windows i macOS.
+
+*English: a ship manoeuvring simulator based on the MMG model (3-DOF), with a C# physics core and a browser-based
+bridge (ENC-style chart, ARPA radar, 3D view, instruments). The interface and documentation are in Polish.*
+
+> **Program nie służy do nawigacji.** Mapa nie zawiera głębokości, a część danych statków jest przyjęta szacunkowo
+> (patrz „Ograniczenia”).
+
+## Uruchomienie
+
+Potrzebny jest [.NET SDK 10](https://dotnet.microsoft.com/download) i dostęp do internetu (kafelki mapy, znaki nawigacyjne).
+
+    cd src/ShipSimLive
+    dotnet run
+
+Potem otworzyć <http://localhost:5080>. Kontrole poprawności obliczeń, bez interfejsu:
+
+    dotnet run -- --kontrola
+
+Wynik kontroli z chwili publikacji: [docs/raport_kontrolny.txt](docs/raport_kontrolny.txt).
+
+## Co umie
+
+- cyrkulacje, zygzaki i dowolne manewry ze sterem ręcznym albo autopilotem,
+- wiatr, prąd jednorodny i płytka woda o stałej głębokości,
+- ruch wstecz (model zastępczy – oddaje kierunki zjawisk, nie liczby),
+- nagrywanie prób do CSV i ich analiza: wysunięcie, średnica taktyczna, tor na mapie, wykresy,
+- inne statki, radar ze śledzeniem celów (CPA/TCPA), pora dnia, mgła i stan morza jako obraz.
+
+Statki: KVLCC2 (zbiornikowiec, skala rzeczywista i konfiguracja modelu L7) oraz KCS (kontenerowiec).
+Własny statek dodaje się jako plik JSON w `src/ShipSimLive/statki/`, bez zmian w kodzie.
+
+## Ograniczenia
+
+- Dla KVLCC2 opór R′0 i 16 pochodnych kadłuba to wartości dla skali modelu (Yasukawa i Yoshimura 2015, tab. 3;
+  zgodność sprawdzona 13 XII 2026). **Niepotwierdzone** są x′P = −0,48 oraz użycie tego samego R′0 w skali rzeczywistej.
+  Cyrkulacja w konfiguracji modelu L7 wychodzi o 4–7 % ciaśniejsza niż w symulacji autorów metody.
+- Część nadwodna statków, narastanie obrotów i współczynniki ruchu wstecz są założone.
+- Współczynniki wzorów dla płytkiej wody odczytano ze źródeł wtórnych.
+- Poniżej ok. 2 węzłów po wodzie model MMG traci wiarygodność.
+
+Każdy plik statku ma pola `_zrodlo`, `_potwierdzone`, `_zalozone`, które mówią, skąd pochodzą liczby.
+Pełny opis modelu: [docs/opis_techniczny.md](docs/opis_techniczny.md).
+
+## Układ
+
+    src/ShipSim.Core     model matematyczny: kadłub, śruba, ster, wiatr, prąd, płytka woda, całkowanie RK4
+    src/ShipSimLive      serwer lokalny, interfejs (wwwroot), dane statków, nagrania, kontrole
+    docs                 opis techniczny i raport kontrolny
+
+## Źródła i licencje obce
+
+Wykaz bibliotek, serwisów mapowych i publikacji: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Licencja
+
+Kod ShipSim: [MIT](LICENSE), © 2026 Andrzej Bąk. Zasoby innych autorów zachowują własne licencje (patrz wyżej).
