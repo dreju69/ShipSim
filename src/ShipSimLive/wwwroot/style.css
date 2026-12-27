@@ -38,6 +38,7 @@ body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; backgrou
 button, select, input { font: inherit; color: inherit; }
 button, .btn { background: var(--btn); border: 1px solid var(--btnline); border-radius: 6px; padding: 5px 10px; cursor: pointer; text-decoration: none; color: var(--text); display: inline-block; }
 button:hover, .btn:hover { border-color: var(--btnhover); }
+[hidden] { display: none !important; }
 button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn.primary, button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; padding: 9px 22px; }
 select, input[type=number], input[type=text] { background: var(--input); border: 1px solid var(--btnline); border-radius: 6px; padding: 5px 7px; }
@@ -202,3 +203,6 @@ dialog h2 { margin-top: 0; }
 .lyr-pop label > input { display: inline-block; width: auto; margin: 0; flex: none; }
 .lyr-cap { text-transform: uppercase; letter-spacing: .08em; color: var(--mute); font-size: 10px; font-weight: 700; margin: 6px 0 2px; }
 .lyr-note { color: var(--dim); font-size: 11px; margin: 6px 0 2px; }
+
+/* zasłona po zakończeniu programu z przeglądarki */
+.app-ended { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 2rem; font-size: 1.2rem; background: #10161c; color: #e6edf3; }

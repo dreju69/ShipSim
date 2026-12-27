@@ -1,0 +1,24 @@
+ShipSim @WERSJA@ – symulator manewrowy statku (macOS)
+
+Wersja „Apple-Silicon” jest dla Maców z procesorem M1 i nowszym, „Intel” dla Maców z procesorem Intel.
+Procesor sprawdzisz w menu Apple > „Ten Mac”.
+
+PIERWSZE URUCHOMIENIE
+Program nie ma płatnego podpisu Apple, więc macOS najpierw go zablokuje. Zgodę daje się raz:
+1. Rozpakuj plik ZIP i kliknij dwukrotnie ShipSim. Pojawi się ostrzeżenie – zamknij je
+   (nie wybieraj przeniesienia do Kosza).
+2. Otwórz Ustawienia systemowe > Prywatność i ochrona i przewiń w dół do części „Ochrona”.
+3. Przy informacji o ShipSim kliknij „Otwórz mimo to” i potwierdź hasłem lub Touch ID.
+   Przycisk jest widoczny przez około godzinę od próby otwarcia.
+4. Po chwili symulator otworzy się w przeglądarce. Następnym razem wystarczy dwuklik.
+
+ZAKOŃCZENIE: kliknij „Zakończ program” na ekranie startowym w przeglądarce. Program nie ma
+własnego okna ani ikony w Docku, a samo zamknięcie karty go nie kończy. Jeśli zamkniesz kartę,
+kliknij dwukrotnie ShipSim jeszcze raz – otworzy się ponownie.
+
+Nie trzeba instalować .NET. Mapa wymaga internetu.
+Nagrania prób zapisują się w folderze ShipSim/nagrania w Twoim folderze domowym.
+Usunięcie programu: przenieś do Kosza ShipSim (i folder ShipSim z nagraniami).
+
+Program nie służy do nawigacji.
+Kod źródłowy: https://github.com/dreju69/ShipSim

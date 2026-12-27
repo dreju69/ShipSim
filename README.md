@@ -10,7 +10,14 @@ bridge (ENC-style chart, ARPA radar, 3D view, instruments). The interface and do
 > **Program nie służy do nawigacji.** Mapa nie zawiera głębokości, a część danych statków jest przyjęta szacunkowo
 > (patrz „Ograniczenia”).
 
-## Uruchomienie
+## Pobranie gotowego programu
+
+Na stronie [Releases](https://github.com/dreju69/ShipSim/releases/latest) są paczki dla Windows (64 bity) i macOS
+(Apple Silicon oraz Intel). Nie trzeba instalować .NET: wystarczy rozpakować plik ZIP i uruchomić ShipSim.
+Paczki nie mają płatnego podpisu cyfrowego, więc system ostrzega przy pierwszym uruchomieniu – co wtedy zrobić,
+opisuje plik `CZYTAJ.txt` w paczce. Nagrania trafiają do folderu `ShipSim/nagrania` w folderze użytkownika.
+
+## Uruchomienie z kodu źródłowego
 
 Potrzebny jest [.NET SDK 10](https://dotnet.microsoft.com/download) i dostęp do internetu (kafelki mapy, znaki nawigacyjne).
 
@@ -50,6 +57,7 @@ Pełny opis modelu: [docs/opis_techniczny.md](docs/opis_techniczny.md).
 
     src/ShipSim.Core     model matematyczny: kadłub, śruba, ster, wiatr, prąd, płytka woda, całkowanie RK4
     src/ShipSimLive      serwer lokalny, interfejs (wwwroot), dane statków, nagrania, kontrole
+    paczki               budowanie i sprawdzanie paczek do pobrania
     docs                 opis techniczny i raport kontrolny
 
 ## Źródła i licencje obce

@@ -10,13 +10,33 @@ using ShipSimLive.Sim;
 // ShipSimLive – symulator manewrowy z interfejsem w przeglądarce.
 //   dotnet run                 -> serwer na http://localhost:5080
 //   dotnet run -- --kontrola   -> kontrole przyrządu, bez interfejsu
+// Z gotowej paczki (Paczka.cs): sam wybiera wolny port i otwiera przeglądarkę.
 
 const double Deg = Math.PI / 180.0;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
-string recDir = Path.Combine(Directory.GetCurrentDirectory(), "nagrania");
-string shipDir = Path.Combine(Directory.GetCurrentDirectory(), "statki");
+string? packDir = Paczka.FindDataDir();          // null = "dotnet run" w folderze projektu
+string dataDir = packDir ?? Directory.GetCurrentDirectory();
+string recDir = packDir == null ? Path.Combine(dataDir, "nagrania") : Paczka.RecordingDir();
+string shipDir = Path.Combine(dataDir, "statki");
+if (packDir != null)
+{
+    try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch (IOException) { }
+    if (!Paczka.HasData(dataDir))
+    {
+        Paczka.Fail("Brak plików programu. Rozpakuj cały plik ZIP i uruchom ShipSim z rozpakowanego folderu.");
+        return;
+    }
+}
 if (args.Contains("--kontrola")) { SelfTest.RunAll(recDir, shipDir); return; }
+
+int port = Paczka.Port;
+if (packDir != null)
+{
+    port = Paczka.FindPort(out bool already);
+    if (already) { Paczka.OpenBrowser($"http://localhost:{port}"); return; }
+    if (port == 0) { Paczka.Fail($"Porty {Paczka.Port}–{Paczka.Port + 9} są zajęte przez inne programy."); return; }
+}
 
 Directory.CreateDirectory(recDir);
 SimWorld.Init(shipDir);
@@ -45,8 +65,8 @@ loop.IsBackground = true;
 loop.Start();
 
 // ---------------------------------------------------------------- serwer
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls("http://localhost:5080");
+WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = dataDir });
+builder.WebHost.UseUrls($"http://localhost:{port}");
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 WebApplication app = builder.Build();
 // Bez pamięci podręcznej przeglądarki: stan ma być zawsze świeży, a po zmianie plików interfejsu
@@ -54,6 +74,19 @@ WebApplication app = builder.Build();
 app.Use(async (ctx, next) => { ctx.Response.Headers["Cache-Control"] = "no-store"; await next(); });
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers["Cache-Control"] = "no-store" });
+
+// Czy program działa z paczki (wtedy interfejs pokazuje przycisk „Zakończ program”) i gdzie są nagrania.
+app.MapGet("/api/app", () => new { name = "ShipSim", packaged = packDir != null, recDir });
+
+// Zakończenie programu z przeglądarki – na macOS program nie ma własnego okna. Nagranie w toku jest zapisywane.
+// Parametr w JSON jest celowy: obca strona www nie wyśle takiego żądania bez zgody serwera (CORS).
+app.MapPost("/api/quit", (QuitIn q) =>
+{
+    if (packDir == null || q.Quit != true) return Results.BadRequest();
+    string file = StopRecording();
+    _ = Task.Run(async () => { await Task.Delay(300); app.Lifetime.StopApplication(); });
+    return Results.Ok(new { file });
+});
 
 app.MapGet("/api/ship", () =>
 {
@@ -189,19 +222,22 @@ app.MapPost("/api/rec/start", (RecIn r) =>
     return Results.Ok();
 });
 
-app.MapPost("/api/rec/stop", () =>
+app.MapPost("/api/rec/stop", () => Results.Ok(new { file = StopRecording() }));
+
+// Zapis nagrania w toku. Zwraca nazwę pliku albo "", gdy nie było czego zapisać.
+string StopRecording()
 {
     lock (SimWorld.Lock)
     {
-        if (!SimWorld.Recording) return Results.Ok(new { file = "" });
+        if (!SimWorld.Recording) return "";
         SimWorld.Recording = false;
-        if (SimWorld.Rec.Count < 2) return Results.Ok(new { file = "" });
+        if (SimWorld.Rec.Count < 2) return "";
         string safe = Regex.Replace(SimWorld.RecName, "[^A-Za-z0-9_-]+", "_");
         string file = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + safe + ".csv";
         TrialFile.Save(Path.Combine(recDir, file), SimWorld.RecName, SimWorld.Rec, SimWorld.ShipFileName, SimWorld.P);
-        return Results.Ok(new { file });
+        return file;
     }
-});
+}
 
 app.MapGet("/api/rec/list", () =>
 {
@@ -275,7 +311,15 @@ app.MapGet("/api/rec/get", (string file) =>
     });
 });
 
-Console.WriteLine("ShipSimLive: http://localhost:5080   (Ctrl+C kończy)");
+string url = $"http://localhost:{port}";
+if (packDir == null) Console.WriteLine($"ShipSimLive: {url}   (Ctrl+C kończy)");
+else
+{
+    Console.WriteLine($"ShipSim działa pod adresem {url}");
+    Console.WriteLine($"Nagrania: {recDir}");
+    Console.WriteLine("Aby zakończyć, zamknij to okno albo kliknij w przeglądarce „Zakończ program”.");
+    app.Lifetime.ApplicationStarted.Register(() => Paczka.OpenBrowser(url));
+}
 app.Run();
 
 // ---------------------------------------------------------------- dane wymieniane z interfejsem
@@ -291,6 +335,7 @@ record OrdersIn(int? Mode, double? RudderDeg, double? HeadingDeg, double? ApLimi
 record EnvIn(double? WindKn, double? WindDirDeg, double? CurrentKn, double? CurrentDirDeg, double? DepthM);
 record SimIn(bool? Running, double? TimeScale);
 record ResetIn(double SpeedKn, double HeadingDeg);
+record QuitIn(bool? Quit);
 record RecIn(string? Name);
 record ShipSelectIn(string? File);
 record GeoIn(double? Lat, double? Lon);

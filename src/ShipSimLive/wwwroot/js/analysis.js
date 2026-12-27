@@ -5,6 +5,7 @@
 import { setOrigin, toLL, D2R, KN, fx, hms, fmtLat, fmtLon } from './geo.js';
 import { Chart } from './chart.js';
 import * as G from './instruments.js';
+import { initApp } from './sim.js';
 import { layerPicker } from './layers.js';
 import { T as TC, alpha, bindThemePicker } from './theme.js';
 
@@ -258,6 +259,7 @@ function wire() {
 initMap();
 wire();
 bindThemePicker($('themeSel'), null, () => { map.dirty = true; if (rec) { buildCharts(); setCursor(cur); } });
+initApp();
 await loadList();
 const want = new URLSearchParams(location.search).get('plik');
 if (want) openRec(want);

@@ -3,6 +3,29 @@
 
 import { KN, D2R, wrap360 } from './geo.js';
 
+// Program uruchomiony z gotowej paczki: pełna ścieżka nagrań i przycisk zakończenia (jeśli jest na stronie).
+export async function initApp() {
+  try {
+    const a = await (await fetch('/api/app', { cache: 'no-store' })).json();
+    if (!a.packaged) return;
+    document.querySelectorAll('.recDir').forEach(el => { el.textContent = a.recDir; });
+    const btn = document.getElementById('quitBtn');
+    if (!btn) return;
+    btn.hidden = false;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const res = await post('/api/quit', { quit: true });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+      } catch (e) { btn.disabled = false; return; }
+      const end = document.createElement('div');
+      end.className = 'app-ended';
+      end.textContent = 'Program ShipSim został zakończony. Możesz zamknąć tę kartę.';
+      document.body.append(end);
+    };
+  } catch (e) { /* starszy serwer bez /api/app */ }
+}
+
 export const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 
 export const sim = {

@@ -1,0 +1,54 @@
+# Buduje paczki do pobrania i uruchamia każdą na jej systemie. Wynik: pliki ZIP w "Artifacts". Niczego nie wydaje.
+name: Paczki
+on:
+  workflow_dispatch:
+  push:
+    branches: [paczki-do-pobrania]
+permissions:
+  contents: read
+env:
+  WERSJA: 1.0.0
+  DOTNET_NOLOGO: "1"
+jobs:
+  paczka:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64 }
+          - { os: macos-15, rid: osx-arm64 }
+          - { os: macos-15-intel, rid: osx-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        run: command -v zip || choco install zip -y --no-progress
+      - name: Budowa
+        run: paczki/zbuduj.sh "$WERSJA" ${{ matrix.rid }}
+      - name: Uruchomienie paczki
+        timeout-minutes: 5
+        run: paczki/sprawdz.sh paczki/wynik/*.zip
+      - name: Start przez Finder i ocena Gatekeepera (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 3
+        run: |
+          sw_vers; uname -m
+          T=$(mktemp -d); ditto -x -k paczki/wynik/*.zip "$T"; APP=$(echo "$T"/*/ShipSim.app)
+          codesign -dv "$APP" 2>&1
+          open "$APP"
+          for i in $(seq 40); do curl -fsS http://localhost:5080/api/app && break; sleep 0.5; done
+          curl -fsS -H 'Content-Type: application/json' -d '{"quit":true}' http://localhost:5080/api/quit
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "$APP"
+          spctl --assess --type execute -vv "$APP" 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: paczki/wynik/*.zip
+          compression-level: 0

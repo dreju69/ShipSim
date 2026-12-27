@@ -8,3 +8,5 @@ obj/
 .DS_Store
 # nagrania prób zapisywane przez program
 src/ShipSimLive/nagrania/
+# gotowe paczki do pobrania
+paczki/wynik/

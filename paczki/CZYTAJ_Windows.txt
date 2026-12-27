@@ -1,0 +1,19 @@
+ShipSim @WERSJA@ – symulator manewrowy statku (Windows 10/11, 64 bity)
+
+URUCHOMIENIE
+1. Kliknij pobrany plik ZIP prawym przyciskiem i wybierz „Wyodrębnij wszystkie”.
+   Program nie zadziała uruchomiony wprost z pliku ZIP.
+2. W rozpakowanym folderze kliknij dwukrotnie ShipSim (ShipSim.exe).
+3. Program nie ma płatnego podpisu cyfrowego, więc za pierwszym razem Windows może pokazać
+   okno „System Windows ochronił ten komputer”. Kliknij „Więcej informacji”, potem „Uruchom mimo to”.
+4. Otworzy się czarne okno programu, a po chwili symulator w przeglądarce.
+   Jeśli przeglądarka się nie otworzy, wpisz w niej adres podany w czarnym oknie.
+
+ZAKOŃCZENIE: zamknij czarne okno albo kliknij „Zakończ program” na ekranie startowym.
+
+Nie trzeba instalować .NET. Mapa wymaga internetu.
+Nagrania prób zapisują się w folderze ShipSim\nagrania w Twoim folderze użytkownika.
+Usunięcie programu: skasuj rozpakowany folder (i folder ShipSim z nagraniami).
+
+Program nie służy do nawigacji.
+Kod źródłowy: https://github.com/dreju69/ShipSim

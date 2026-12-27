@@ -6,7 +6,7 @@ import { ensureMask, maskNE, maskLL, CLS, tilesOk, tilesErr } from './tiles.js';
 import * as tiles from './tiles.js';
 import { ensureMarks, reproject, status as smStatus } from './seamarks.js';
 import * as sm from './seamarks.js';
-import { sim, post, loadShip, startPolling, onState, pose, orders, env, run } from './sim.js';
+import { sim, post, initApp, loadShip, startPolling, onState, pose, orders, env, run } from './sim.js';
 import { traffic, setupTraffic, updateTraffic, velNE } from './traffic.js';
 import { Chart, predict } from './chart.js';
 import { Radar } from './radar.js';
@@ -90,6 +90,7 @@ async function initSetup() {
   $('startBtn').onclick = startRun;
   $('resumeBtn').onclick = resumeRun;
   $('helpBtn').onclick = () => $('help').showModal();
+  initApp();
   refreshSetup();
 }
 
