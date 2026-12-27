@@ -1,4 +1,5 @@
-# Buduje paczki do pobrania i uruchamia każdą na jej systemie. Wynik: pliki ZIP w "Artifacts". Niczego nie wydaje.
+# Buduje paczki do pobrania i uruchamia każdą na jej systemie. Gdy wszystkie przejdą, dołącza je do SZKICU wydania
+# (Releases, widoczny tylko dla właściciela repozytorium). Szkic publikuje się ręcznie.
 name: Paczki
 on:
   workflow_dispatch:
@@ -52,3 +53,30 @@ jobs:
           name: ${{ matrix.rid }}
           path: paczki/wynik/*.zip
           compression-level: 0
+
+  szkic:
+    needs: paczka
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: zip
+          merge-multiple: true
+      - name: Szkic wydania
+        run: |
+          TAG="v$WERSJA"
+          STAN=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo brak)
+          if [ "$STAN" = false ]; then echo "Wydanie $TAG jest już opublikowane - podnieś WERSJA."; exit 1; fi
+          if [ "$STAN" = brak ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "ShipSim $WERSJA" --notes-file paczki/OPIS_WYDANIA.md
+          else
+            gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file paczki/OPIS_WYDANIA.md
+          fi
+          gh release upload "$TAG" zip/*.zip --clobber
