@@ -32,7 +32,9 @@ wait $P1; wait_down $U
 HOME_DIR="${USERPROFILE:-$HOME}"; [ -s "$HOME_DIR/ShipSim/nagrania/$F" ]
 grep -qv '^#' "$HOME_DIR/ShipSim/nagrania/$F"; ok "zakończenie zapisało nagranie $F ($(wc -l < "$HOME_DIR/ShipSim/nagrania/$F") wierszy)"
 
-node -e 'require("http").createServer((q,r)=>r.end("inny program")).listen(5080,"127.0.0.1")' & N=$!; sleep 2
+node -e 'require("http").createServer((q,r)=>r.end("inny program")).listen(5080,"127.0.0.1")' & N=$!
+for _ in $(seq 40); do get http://127.0.0.1:5080/ 2>/dev/null | grep -q "inny program" && break; sleep 0.5; done
+get http://127.0.0.1:5080/ | grep -q "inny program"
 start; P3=$!; wait_up http://localhost:5081; ok "port 5080 zajęty -> 5081"
 post http://localhost:5081/api/quit '{"quit":true}' >/dev/null; wait $P3; kill $N
 rm -f "$HOME_DIR/ShipSim/nagrania/$F"

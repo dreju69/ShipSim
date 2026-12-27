@@ -50,6 +50,7 @@ public static class Paczka
             {
                 if (ip.AddressFamily == AddressFamily.InterNetworkV6 && !Socket.OSSupportsIPv6) continue;
                 TcpListener l = new TcpListener(ip, port);
+                if (OperatingSystem.IsWindows()) l.ExclusiveAddressUse = true;   // inaczej Windows może „pożyczyć” zajęty port
                 l.Start(); l.Stop();
             }
             return true;
