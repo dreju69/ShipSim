@@ -43,11 +43,18 @@ export async function loadShip() {
   return sim.ship;
 }
 
+// Odczyt stanu, który minął się z nową nastawą, jest pomijany – inaczej na chwilę wracałby poprzedni tryb steru.
+let orderSeq = 0, ordersPending = 0;
+
 async function poll() {
   try {
+    const seq = orderSeq, busy = ordersPending > 0;
     const r = await fetch('/api/state', { cache: 'no-store' });
-    sim.st = await r.json(); sim.at = performance.now(); sim.online = true;
-    sim.listeners.forEach(fn => fn(sim.st));
+    const st = await r.json(); sim.online = true;
+    if (!busy && seq === orderSeq) {
+      sim.st = st; sim.at = performance.now();
+      sim.listeners.forEach(fn => fn(sim.st));
+    }
   } catch { sim.online = false; }
   setTimeout(poll, 100);
 }
@@ -67,6 +74,9 @@ export function pose() {
   };
 }
 
-export const orders = o => post('/api/orders', o);
+export async function orders(o) {
+  orderSeq++; ordersPending++;
+  try { return await post('/api/orders', o); } finally { ordersPending--; }
+}
 export const env = o => post('/api/env', o);
 export const run = o => post('/api/sim', o);

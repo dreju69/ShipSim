@@ -144,11 +144,13 @@
       <div class="panel">
         <h3>STER <span class="tag" id="modeTag"></span></h3>
         <canvas id="wheel" class="g-wheel"></canvas>
-        <div class="rudbtn">
-          <button data-r="-35">35</button><button data-r="-20">20</button><button data-r="-10">10</button><button data-r="-5">5</button>
-          <button data-r="5">5</button><button data-r="10">10</button><button data-r="20">20</button><button data-r="35">35</button>
+        <div class="rudbtn" title="Ster w lewo [°]">
+          <button data-r="-35">35</button><button data-r="-30">30</button><button data-r="-25">25</button><button data-r="-20">20</button><button data-r="-15">15</button><button data-r="-10">10</button><button data-r="-5">5</button>
         </div>
-        <button class="wide" id="midBtn">ZERO (ster prosto)</button>
+        <button class="wide" id="midBtn">0° (midship)</button>
+        <div class="rudbtn" title="Ster w prawo [°]">
+          <button data-r="5">5</button><button data-r="10">10</button><button data-r="15">15</button><button data-r="20">20</button><button data-r="25">25</button><button data-r="30">30</button><button data-r="35">35</button>
+        </div>
       </div>
       <div class="panel">
         <h3>MASZYNA</h3>
@@ -163,7 +165,7 @@
         <canvas id="compass" class="g-comp"></canvas>
         <div class="apset">
           <button data-h="-5">−5</button><button data-h="-1">−1</button>
-          <button id="apBtn" title="Autopilot: włącz / wyłącz (A)">AP –––</button>
+          <button id="apBtn" title="Autopilot: włącz na bieżącym kursie / wyłącz i ster do zera (A)">AP –––</button>
           <button data-h="1">+1</button><button data-h="5">+5</button>
         </div>
       </div>

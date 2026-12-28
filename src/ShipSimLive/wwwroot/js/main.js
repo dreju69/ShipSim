@@ -216,7 +216,7 @@ function initSim() {
   // ster
   document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => setRudder(+b.dataset.r));
   $('midBtn').onclick = () => setRudder(0);
-  $('wheel').onclick = ev => { const r = ev.target.getBoundingClientRect(); setRudder(curRud() + (ev.clientX - r.left < r.width / 2 ? -5 : 5)); };
+  $('wheel').onclick = ev => { const r = ev.target.getBoundingClientRect(); stepRudder(ev.clientX - r.left < r.width / 2 ? -1 : 1); };
   $('apBtn').onclick = toggleAp;
   document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => nudgeCourse(+b.dataset.h));
   // telegraf
@@ -245,9 +245,12 @@ function setView(v) {
 
 const curRud = () => sim.st ? (sim.st.mode === 0 ? sim.st.rudderOrd : sim.st.rudder) : 0;
 function setRudder(r) { r = Math.max(-35, Math.min(35, Math.round(r))); orders({ mode: 0, rudderDeg: r }); if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; } }
+// następna nastawa z podziałki co 5° (także z wychylenia pośredniego, np. po autopilocie)
+function stepRudder(dir) { const q = Math.round(curRud()) / 5; setRudder(5 * (dir < 0 ? Math.ceil(q) - 1 : Math.floor(q) + 1)); }
+// Przycisk AP i klawisz A: ręczny -> autopilot na bieżącym kursie; autopilot -> ręczny ze sterem w położeniu zero (midship).
 function toggleAp() {
   if (!sim.st) return;
-  if (sim.st.mode === 1) setRudder(Math.round(sim.st.rudder));
+  if (sim.st.mode === 1) setRudder(0);
   else { const h = Math.round(sim.st.hdg) % 360; orders({ mode: 1, headingDeg: h }); sim.st.mode = 1; sim.st.headingOrd = h; }
 }
 function nudgeCourse(d) {
@@ -261,7 +264,7 @@ function setTelegraph(i) { telIdx = i; orders({ speedKn: G.telegraphSpeed(i, sim
 function onKey(ev) {
   if (mode !== 'sim' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   const k = ev.key;
-  if (k === 'ArrowLeft' || k === 'ArrowRight') { setRudder(curRud() + (k === 'ArrowLeft' ? -1 : 1) * (ev.shiftKey ? 1 : 5)); }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { const d = k === 'ArrowLeft' ? -1 : 1; if (ev.shiftKey) setRudder(curRud() + d); else stepRudder(d); }
   else if (k === 'ArrowUp') setTelegraph(Math.max(0, telIdx - 1));
   else if (k === 'ArrowDown') setTelegraph(Math.min(G.TELEGRAPH.length - 1, telIdx + 1));
   else if (k === '0' || k === 'm' || k === 'M') setRudder(0);
@@ -277,14 +280,17 @@ function onKey(ev) {
 }
 
 // ---------------------------------------------------------------- przyrządy (10 razy na sekundę)
+// Napis na przycisku zmieniany tylko wtedy, gdy jest inny: podmiana treści między wciśnięciem
+// a puszczeniem myszy powoduje, że przeglądarka gubi kliknięcie.
+function setLabel(el, text) { if (el.textContent !== text) el.textContent = text; }
 function onStateUpdate(st) {
   if (mode === 'setup') { if (setupChart) refreshSetupLight(); return; }
   const s = sim.ship, rotRad = st.rot / 60 * D2R;
   $('clock').textContent = hms(st.t);
-  $('runBtn').textContent = st.running ? '❚❚' : '▶';
+  setLabel($('runBtn'), st.running ? '❚❚' : '▶');
   if (document.activeElement !== $('scaleSel')) $('scaleSel').value = String(st.timeScale);
   $('recBtn').classList.toggle('on', st.recording);
-  $('recT').textContent = st.recording ? ' ' + hms(st.recRows * 0.5) : '';
+  setLabel($('recT'), st.recording ? ' ' + hms(st.recRows * 0.5) : '');
   $('recBtn').title = st.recording ? 'Nagrywanie trwa – kliknij, aby zakończyć i zapisać' : 'Nagrywanie próby';
   $('shipLine').textContent = `▸ ${s.name} · LOA ${fx(s.loa, 0)} m · T ${fx(s.draught, 1)} m · ${st.depthM > 0 ? 'h ' + fx(st.depthM, 1) + ' m' : 'woda głęboka'} · wiatr ${st.windKn > 0.2 ? String(Math.round(st.windDir)).padStart(3, '0') + '° ' + fx(st.windKn, 0) + ' w' : 'cisza'} · prąd ${st.currentKn > 0.05 ? fx(st.currentKn, 1) + ' w' : 'brak'}`;
   $('lLong').textContent = fx(st.uKn, 1);
@@ -298,7 +304,7 @@ function onStateUpdate(st) {
   $('lHt').textContent = shallow ? fx(st.hOverT, 2) : '–';
   const ap = st.mode === 1;
   $('modeTag').textContent = ap ? 'AUTOPILOT' : 'RĘCZNY';
-  $('apBtn').textContent = ap ? `AP ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.';
+  setLabel($('apBtn'), ap ? `AP ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.');
   $('apBtn').classList.toggle('on', ap);
   G.wheel($('wheel'), ap ? st.rudder : st.rudderOrd);
   const exact = Math.abs(G.telegraphSpeed(telIdx, s) - st.speedOrd) < 0.05;

@@ -177,7 +177,7 @@ function wireBridge() {
   $('clearTrail').onclick = () => { trailN.length = 0; trailE.length = 0; };
 
   $('modeAp').onclick = () => { const h = Math.round(st.hdg) % 360; $('hdgOrd').value = h; post('/api/orders', { mode: 1, headingDeg: h }); };
-  $('modeMan').onclick = () => { const r = Math.round(st.rudder); $('rudOrd').value = r; post('/api/orders', { mode: 0, rudderDeg: r }); };
+  $('modeMan').onclick = () => { $('rudOrd').value = 0; post('/api/orders', { mode: 0, rudderDeg: 0 }); };
   $('hdgOrd').onchange = () => post('/api/orders', { headingDeg: ((+$('hdgOrd').value % 360) + 360) % 360 });
   document.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => {
     const h = ((Math.round(+$('hdgOrd').value) + +b.dataset.dh) % 360 + 360) % 360; $('hdgOrd').value = h; post('/api/orders', { headingDeg: h });
