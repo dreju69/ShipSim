@@ -36,7 +36,8 @@ poprzedni interfejs pod `http://localhost:5080/klasyczny.html`.
 
 Co jest **tylko obrazem** (nie wpływa na fizykę): fale i kołysanie w 3D, zakłócenia radaru, ruch innych statków
 (stała prędkość, omijanie lądu – bez modelu hydrodynamicznego). Kontakt z lądem i kolizja są tylko sygnalizowane.
-Maska lądu powstaje z kolorów mapy OSM, więc mosty nad wodą mogą dać fałszywy alarm.
+Maska lądu powstaje z kolorów mapy OSM. Granice administracyjne, obszary chronione, strefy niebezpieczne i podpisy
+na wodzie są z niej usuwane, ale mosty nad wodą nadal mogą dać fałszywy alarm.
 
 Interfejs potrzebuje internetu (tile.openstreetmap.org, tiles.openseamap.org, overpass-api.de). Bez sieci działa
 fizyka i przyrządy, ale mapa, ląd w 3D, echa lądu i pławy są puste. Biblioteka Three.js (licencja MIT) jest w `wwwroot/lib`.
