@@ -1,5 +1,11 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
+**Zmiany w 1.0.1**
+
+- Granice administracyjne, obszary chronione, strefy niebezpieczne i podpisy na wodzie nie są już traktowane jako ląd.
+- Przycisk AP reaguje na każde kliknięcie. Wyłączenie autopilota ustawia ster w położeniu zero (midship).
+- Nastawy steru co 5° na obie burty.
+
 **Który plik pobrać** (lista „Assets” poniżej)
 
 | Komputer | Plik |
