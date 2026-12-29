@@ -22,7 +22,7 @@ U=http://localhost:5080
 start; P1=$!; wait_up $U; ok "start: $(get $U/api/app)"
 get $U/ | grep -q 'ShipSim 2027'; get $U/js/main.js >/dev/null; get $U/lib/three.module.min.js >/dev/null; get $U/analiza.html >/dev/null
 ok "strona i pliki interfejsu"
-SHIPS="$(get $U/api/ships)"; for S in kcs kvlcc2 kvlcc2_model_L7; do grep -q "\"$S.json\"" <<<"$SHIPS"; done; ok "statki"
+SHIPS="$(get $U/api/ships)"; for S in kcs kontenerowiec_150m kvlcc2 kvlcc2_model_L7; do grep -q "\"$S.json\"" <<<"$SHIPS"; done; ok "statki"
 post $U/api/reset '{"speedKn":15,"headingDeg":0}'; post $U/api/rec/start '{"name":"test_paczki"}'
 post $U/api/orders '{"mode":0,"rudderDeg":20}'; post $U/api/sim '{"running":true,"timeScale":20}'; sleep 3
 get $U/api/state | cut -c1-160; echo

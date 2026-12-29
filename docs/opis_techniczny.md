@@ -10,7 +10,7 @@ Visual Studio: otworzyć `ShipSimLive.csproj`, F5 – przeglądarka otworzy http
 Wiersz poleceń (w folderze `src/ShipSimLive`):
 
     dotnet run                  symulator, potem otworzyć http://localhost:5080
-    dotnet run -- --kontrola    kontrole przyrządu K0–K8 i próby standardowe statków (wynik: raport_kontrolny.txt)
+    dotnet run -- --kontrola    kontrole przyrządu K0–K8, S1–S4, C1–C7 i próby standardowe statków (wynik: raport_kontrolny.txt)
 
 Folder `ShipSimLive` musi leżeć obok `ShipSim.Core` (odwołanie do `..\ShipSim.Core`).
 
@@ -57,6 +57,7 @@ Zmiana statku ustawia symulację od nowa i odrzuca nagranie w toku.
 | `kvlcc2.json` | KVLCC2, zbiornikowiec 320 × 58 m, skala rzeczywista | wymiary, masy dodane, śruba, ster, R'0 i 16 pochodnych kadłuba zgodne ze źródłami (R'0 i pochodne: tab. 3, skala modelu); niepotwierdzone x'P oraz R'0 dla skali rzeczywistej |
 | `kvlcc2_model_L7.json` | ten sam statek w konfiguracji badań modelowych (w_P0 = 0,40) | służy do porównania z opublikowanymi wynikami |
 | `kcs.json` | KCS, kontenerowiec 230 × 32,2 m, skala rzeczywista | kadłub, śruba i ster ze źródeł podanych w pliku; C1, C2, część nadwodna i ruch wstecz założone |
+| `kontenerowiec_150m.json` | kontenerowiec 150 × 22 m, zanurzenie 6–9 m, 6 stopni swobody | współczynniki ze wzorów i z KCS, reszta założona – [model_6dof.md](model_6dof.md) |
 
 Porównanie z publikacją (konfiguracja modelu L7, kontrola T w `raport_kontrolny.txt`):
 
@@ -79,6 +80,8 @@ z danych kadłuba, śruby i steru niepotwierdzone pozostaje x'P.
 4. Odświeżyć stronę – statek pojawi się na liście. Plik z brakami jest na liście wyszarzony, z opisem brakujących pól.
 5. `dotnet run -- --kontrola`: kontrola T liczy cyrkulację i zygzaki każdego statku z folderu – porównać z danymi tego statku.
 
+Statek ze zmiennym zanurzeniem i 6 stopniami swobody: wzorem jest `kontenerowiec_150m.json` (blok `Form`, opis pól w `Ship/HullForm.cs`).
+
 Kodu zmieniać nie trzeba. Ograniczenie: postać sił kadłuba jest stała (wielomiany MMG w v′, r′), więc dane
 w innym zapisie (np. w funkcji kąta dryfu albo z członami |v|v) trzeba najpierw przeliczyć.
 
@@ -87,6 +90,7 @@ w innym zapisie (np. w funkcji kąta dryfu albo z członami |v|v) trzeba najpier
 | Element | Model | Stan |
 |---|---|---|
 | Kadłub, śruba, ster | MMG, 3 stopnie swobody, RK4, krok 0,1 s | z etapu 1 |
+| Przechył, przegłębienie, nurzanie | równania 6 DOF, tylko statki z blokiem `Form` | patrz model_6dof.md; bez falowania |
 | Maszyna sterowa | ograniczenie prędkości 1,76°/s i wychylenia 35° | wg artykułu |
 | Napęd | nastawa prędkości -> obroty (tablica samonapędu) -> narastanie obrotów 90 s | czas narastania założony |
 | Autopilot | PID kursu z ograniczeniem steru | wzmocnienia przyjęte z góry |
@@ -131,6 +135,7 @@ Nastawy i zmiany środowiska wchodzą w życie na taktach co 0,5 s – tych samy
 
 Przycisk „Nagrywaj” zapisuje próbę do `nagrania/<data>_<nazwa>.csv`: stan, ster i obroty, nastawy,
 wiatr i prąd co 0,5 s. Pierwsze 19 kolumn (SI, pełna precyzja) wyznacza przebieg jednoznacznie;
+(statki 6 DOF: format 4, dodatkowo zanurzenie w nagłówku i 6 kolumn na końcu wiersza)
 dalsze kolumny powtarzają najważniejsze wielkości w stopniach i węzłach – do arkusza.
 
 Strona `analiza.html`: tor na mapie ENC (te same kafelki i barwy co na mostku, sylwetki statku co 30 s – 5 min,
@@ -154,7 +159,7 @@ bo wyporność KVLCC2 została poprawiona z 312 600 na opublikowane 312 622 m³)
     Sim/Autopilot.cs, Engine.cs, Orders.cs
     Recording/TrialFile.cs    zapis, odczyt, ponowne przeliczenie
     Recording/TrialAnalysis.cs wskaźniki próby
-    SelfTest.cs               kontrole K1–K7
+    SelfTest.cs, SelfTest6.cs  kontrole K0–K8, S1–S4, T oraz C1–C7 (6 DOF)
     wwwroot/index.html, js/    interfejs ShipSim 2027 (mapa, radar, 3D, przyrządy)
     wwwroot/analiza.html, analiza.css, js/analysis.js  analiza nagrań na mapie ENC
     wwwroot/klasyczny.html, app.js poprzedni interfejs

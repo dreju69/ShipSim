@@ -13,7 +13,7 @@
 <div id="setup">
   <header class="top">
     <div class="logo">⚓</div>
-    <div><h1>ShipSim 2027</h1><div class="sub">Symulator manewrowy · model MMG (3 stopnie swobody) · mapa OSM/OpenSeaMap</div></div>
+    <div><h1>ShipSim 2027</h1><div class="sub">Symulator manewrowy · model MMG (3 lub 6 stopni swobody) · mapa OSM/OpenSeaMap</div></div>
     <span class="sp"></span>
     <a class="btn" href="analiza.html">📈 Analiza nagrań</a>
     <button class="btn" id="helpBtn">📖 Pomoc</button>
@@ -24,6 +24,7 @@
       <p class="cap">Statek i start</p>
       <details open class="card"><summary>🚢 <b>Statek</b> <span class="sum" id="sumShip"></span></summary>
         <label>Statek <select id="shipSel"></select></label>
+        <label id="draughtRow" hidden>Zanurzenie (m) <input type="number" id="draught" step="0.1"></label>
         <p class="note" id="shipInfo"></p>
       </details>
       <details open class="card"><summary>📍 <b>Start</b> <span class="sum" id="sumStart"></span></summary>
@@ -138,6 +139,9 @@
       <div class="trio small sounder">
         <div><b id="lDepth">–</b><i>głębokość m</i></div><div><b id="lUkc">–</b><i>UKC m</i></div><div><b id="lHt">–</b><i>h/T</i></div>
       </div>
+      <div class="trio small sounder" id="motion6" hidden title="Ruchy liczone przez model 6 DOF na wodzie spokojnej (bez falowania)">
+        <div><b id="lRoll">–</b><i>przechył °</i></div><div><b id="lPitch">–</b><i>przegłęb. °</i></div><div><b id="lHeave">–</b><i>nurzanie m</i></div>
+      </div>
     </div>
 
     <div class="grid2">
@@ -201,7 +205,7 @@
 
 <dialog id="help">
   <h2>ShipSim 2027 – pomoc</h2>
-  <p><b>Co jest liczone:</b> ruch własnego statku – model MMG (kadłub, śruba, ster, maszyna sterowa, napęd, wiatr, prąd jednorodny i płytka woda o stałej głębokości) w programie C#, krok 0,1 s. Interfejs tylko wysyła nastawy i rysuje.</p>
+  <p><b>Co jest liczone:</b> ruch własnego statku – model MMG (kadłub, śruba, ster, maszyna sterowa, napęd, wiatr, prąd jednorodny i płytka woda o stałej głębokości; dla kontenerowca 150 m także przechył, przegłębienie i nurzanie) w programie C#, krok 0,1 s. Interfejs tylko wysyła nastawy i rysuje.</p>
   <p><b>Co jest tylko obrazem:</b> mapa (OpenStreetMap przekolorowana na barwy ENC, bez głębokości), znaki nawigacyjne (OpenSeaMap / OpenStreetMap), ruch innych statków (stała prędkość, omijanie lądu), fale i kołysanie w 3D, zakłócenia radaru. Głębokość jest jedna dla całego akwenu (wpisana w ustawieniach), nie z mapy. Model nie zna efektu brzegu ani holowników.</p>
   <p><b>Ląd:</b> maska lądu powstaje z kolorów mapy OSM. Kontakt kadłuba z lądem jest sygnalizowany, ale statek się nie zatrzymuje. Mosty nad wodą mogą dać fałszywy alarm.</p>
   <p><b>Radar:</b> kliknij echo statku, aby śledzić je ARPA (wektor po ok. 30 s). EBL i VRM: kliknij przycisk, potem przeciągnij po ekranie radaru. Kółko myszy zmienia zakres.</p>

@@ -1,0 +1,36 @@
+{
+  "_opis": "Kontenerowiec 150 x 22 m, zanurzenie do wyboru 6-9 m, 6 stopni swobody. Statek typowy dla tych wymiarow, NIE konkretna jednostka: podane byly tylko dlugosc (przyjeta jako Lpp), szerokosc i zakres zanurzenia.",
+  "_zrodlo": "Masy dodane i pochodne kadluba: wzory z Taimuri G. i in., Ocean Engineering 218 (2020) 108103, tab. 5 i 6, z poprawka metoda statku odniesienia (wzor 24 tego artykulu); statek odniesienia: KCS (kcs.json). Rownania 6 DOF: ten sam artykul oraz Fossen T.I., Fjellstad O.E., J. Math. Modelling of Systems 1 (1995). Sily w plaszczyznie, sruba, ster: MMG (Yasukawa, Yoshimura 2015). Szczegoly: docs/model_6dof.md.",
+  "_potwierdzone": "NIC z badan tego statku. Postac i zapis wzorow sprawdzone przez odtworzenie tab. 4 w Taimuri i in. (kontrola C1).",
+  "_z_KCS": "Tp, Wp0, K0-K2 (sruba o P/D 0,997), Tr, AH, XhNd, Eps, Kappa, LrNd, GammaNeg, GammaPos, XpNd, RudderRateDegS, XGNd (xG/Lpp), pochodne w FromReference i mnozniki w Correction (zmierzone / ze wzoru dla KCS).",
+  "_zalozone": "ServiceSpeedKn 18 w; TDesign 8,5 m; CbDesign 0,65; CwDesign; KG 8,2 m (stale dla kazdego zanurzenia); KxxB, KyyNd, Kzz; Dp, Ar, Hr i polozenie sruby i steru; FormFactor, CA, CW; EngineRampS; Astern*; Loa i czesc nadwodna (ladunek kontenerow na pokladzie); wzmocnienia autopilota (Kd = 2 L/U0, Ti = 7,5 L/U0).",
+
+  "Name": "Kontenerowiec 150 m (6 DOF)", "ServiceSpeedKn": 18.0, "EngineRampS": 60.0,
+
+  "AsternThrustFactor": 0.6, "AsternRpmFraction": 0.7, "AsternRudderFactor": 0.7,
+
+  "ApKp": 2.0, "ApKd": 32.0, "ApTi": 120.0,
+
+  "Rho": 1025.0,
+
+  "Lpp": 150.0, "B": 22.0, "Kzz": 0.25,
+
+  "Form": {
+    "TMin": 6.0, "TMax": 9.0, "TDesign": 8.5,
+    "CbDesign": 0.65, "CwDesign": 0.77, "XGNd": -0.0148,
+    "KG": 8.2, "KxxB": 0.38, "KyyNd": 0.25,
+    "FormFactor": 1.18, "CA": 0.0004, "CW": 0.0007,
+    "PropShaftZ": 2.85, "RudderBottomZ": 0.3,
+    "WindSideDesign": 1500.0, "WindFrontDesign": 380.0, "WindArmDesign": 6.5,
+    "Correction": {"Xvv": 0.729, "Yv": 0.86, "Yr": 0.657, "Yvvv": 1.103, "Yvvr": 1.497, "Yvrr": 1.196, "Nv": 1.229, "Nr": 1.255, "Nvvr": 1.537, "Nrrr": 1.165},
+    "FromReference": {"Xvr": 0.1084, "Xrr": -0.012, "Xvvvv": -0.0417, "Yrrr": -0.005, "Nvvv": -0.1751, "Nvrr": -0.0512}
+  },
+
+  "Dp": 5.2, "Tp": 0.179, "Wp0": 0.274, "K0": 0.4717, "K1": -0.3049, "K2": -0.1384, "C1": 2.0, "C2Pos": 1.0, "C2Neg": 1.0, "XpNd": -0.491,
+
+  "Ar": 22.0, "Hr": 5.6, "Tr": 0.161, "AH": 0.448, "XhNd": -0.444, "XrNd": -0.5, "Eps": 0.944, "Kappa": 0.583, "LrNd": -0.751, "GammaNeg": 0.395, "GammaPos": 0.237,
+
+  "RudderRateDegS": 2.32, "RudderMaxDeg": 35.0,
+
+  "Loa": 158.5, "WindCx": 0.6, "WindCy": 0.9, "WindLeverNd": 0.0, "WindCpShiftNd": 0.25
+}

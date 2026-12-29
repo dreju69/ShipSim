@@ -49,10 +49,18 @@ async function initSetup() {
   try { await loadShip(); } catch { }
   $('shipSel').onchange = async () => {
     cfg.ship = $('shipSel').value; saveCfg();
-    const r = await post('/api/ship/select', { file: cfg.ship });
+    await selectShip();
+  };
+  $('draught').onchange = async () => {
+    const s = sim.ship, v = +$('draught').value;
+    cfg.draught = Math.max(s.draughtMin, Math.min(s.draughtMax, v > 0 ? v : s.draught)); saveCfg();
+    await selectShip();
+  };
+  async function selectShip() {
+    const r = await post('/api/ship/select', { file: cfg.ship, draught: cfg.draught || null });
     if (!r.ok) { alert((await r.json()).error); return; }
     await loadShip(); runInfo = null; localStorage.removeItem('shipsim.run'); refreshSetup();
-  };
+  }
   // miejsca
   $('placeSel').innerHTML = PLACES.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
   $('placeSel').value = cfg.place;
@@ -103,7 +111,9 @@ function fillInputs() {
 function refreshSetup() {
   saveCfg();
   const s = sim.ship;
-  $('shipInfo').textContent = `${s.name}: LOA ${fx(s.loa, 0)} m, Lpp ${fx(s.lpp, 0)} m, B ${fx(s.b, 0)} m, T ${fx(s.draught, 1)} m; prędkość eksploatacyjna ${fx(s.maxSpeedKn, 1)} w, wstecz do ${fx(s.asternSpeedKn, 1)} w.`;
+  $('shipInfo').textContent = `${s.name}: LOA ${fx(s.loa, 0)} m, Lpp ${fx(s.lpp, 0)} m, B ${fx(s.b, 0)} m, T ${fx(s.draught, 1)} m${s.sixDof ? `, wyporność ${fx(s.displacementT, 0)} t, GM ${fx(s.gm, 2)} m, 6 stopni swobody` : ''}; prędkość eksploatacyjna ${fx(s.maxSpeedKn, 1)} w, wstecz do ${fx(s.asternSpeedKn, 1)} w.`;
+  $('draughtRow').hidden = !(s.draughtMax > 0);
+  if (s.draughtMax > 0 && document.activeElement !== $('draught')) { $('draught').min = s.draughtMin; $('draught').max = s.draughtMax; $('draught').value = +s.draught.toFixed(2); }
   $('sumShip').textContent = `${s.name.split(' ')[0]} · ${fx(s.loa, 0)} m`;
   const pl = PLACES[cfg.place];
   $('sumStart').textContent = pl.custom ? 'na mapie' : pl.name.split(' – ')[0];
@@ -125,7 +135,7 @@ async function startRun() {
   $('startBtn').disabled = true;
   try {
     const cur = await (await fetch('/api/ship', { cache: 'no-store' })).json();
-    if (cur.file !== cfg.ship) { const r = await post('/api/ship/select', { file: cfg.ship }); if (!r.ok) throw new Error((await r.json()).error); }
+    if (cur.file !== cfg.ship || (cur.draughtMax > 0 && cfg.draught > 0 && Math.abs(cur.draught - cfg.draught) > 1e-6)) { const r = await post('/api/ship/select', { file: cfg.ship, draught: cfg.draught || null }); if (!r.ok) throw new Error((await r.json()).error); }
     await loadShip();
     await env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth });
     const spd = Math.min(cfg.spd, sim.ship.maxSpeedKn);
@@ -302,6 +312,11 @@ function onStateUpdate(st) {
   $('lDepth').textContent = shallow ? fx(st.depthM, 1) : 'głęboka';
   $('lUkc').textContent = shallow ? fx(st.ukcM, 1) : '–';
   $('lHt').textContent = shallow ? fx(st.hOverT, 2) : '–';
+  $('motion6').hidden = !s.sixDof;
+  if (s.sixDof) {
+    $('lRoll').textContent = fx(Math.abs(st.rollDeg), 1) + (Math.abs(st.rollDeg) < 0.05 ? '' : st.rollDeg > 0 ? ' P' : ' L');
+    $('lPitch').textContent = fx(st.pitchDeg, 2); $('lHeave').textContent = fx(st.heaveM, 2);
+  }
   const ap = st.mode === 1;
   $('modeTag').textContent = ap ? 'AUTOPILOT' : 'RĘCZNY';
   setLabel($('apBtn'), ap ? `AP ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.');

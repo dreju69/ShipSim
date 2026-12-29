@@ -6,6 +6,8 @@ using ShipSim.Ship;
 
 namespace ShipSim.Dynamics;
 
+// Statki z danymi 6 DOF (ShipParams.S6) liczy SixDofDynamics; pozostałe – równania poniżej.
+//
 // Równania ruchu MMG (3 DOF, początek układu na owrężu):
 //   (m+mx) du/dt - (m+my) v r - xG m r^2           = X
 //   (m+my) dv/dt + (m+mx) u r + xG m dr/dt         = Y
@@ -41,8 +43,10 @@ public static class ShipDynamics
 
         // prędkość nad dnem (potrzebna do wiatru pozornego i do kinematyki)
         Current.NorthEast(e, out double cn, out double ce);
-        double vn = s.U * Math.Cos(s.Psi) - s.Vm * Math.Sin(s.Psi) + cn;
-        double ve = s.U * Math.Sin(s.Psi) + s.Vm * Math.Cos(s.Psi) + ce;
+        Kinematics.NorthEast(s, out double vn, out double ve);
+        vn += cn; ve += ce;
+
+        if (p.S6 != null) return SixDofDynamics.Derivatives(s, c, p, p.S6, e, vn, ve);
 
         Forces F = TotalForces(s, c, p);
         Forces W = Wind.Compute(s, vn, ve, e, p);

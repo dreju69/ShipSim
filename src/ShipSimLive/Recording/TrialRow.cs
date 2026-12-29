@@ -12,4 +12,5 @@ public struct TrialRow
     public double RudderOrd, HeadingOrd, ApLimit, RpsOrd;
     public double WindSpeed, WindDir, CurSpeed, CurDir;
     public double Depth;                     // głębokość [m], 0 = woda głęboka
+    public double Z, Phi, Theta, W, P, Q;    // ruch pionowy, przechył, przegłębienie (statki 6 DOF; dla 3 DOF zawsze 0)
 }

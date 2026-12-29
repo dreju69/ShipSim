@@ -77,6 +77,10 @@ public struct ShipParams
     public double RudderRateMax;   // [rad/s]
     public double RudderMax;       // [rad]
 
+    // --- 6 stopni swobody i zmienne zanurzenie (opcjonalne – patrz HullForm.cs, Dynamics/SixDof.cs) ---
+    public HullForm? Form;         // dane kadłuba, z których liczy się współczynniki dla wybranego zanurzenia; null = brak
+    public SixDofData? S6;         // dane ruchów pionowych i przechyłu (liczy HullForm.Fill); null = statek 3 DOF
+
     // --- Wielkości pochodne (liczone w ShipFile.Derive) ---
     public double M;            // masa [kg]
     public double IzG;          // moment bezwładności względem G [kg m2]

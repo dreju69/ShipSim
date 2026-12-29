@@ -50,9 +50,10 @@ public static class SimWorld
 
     // Zmiana statku: wczytanie pliku, przeliczenie tablicy obrotów, stan początkowy od nowa.
     // Przy błędzie w pliku rzuca wyjątek i zostawia dotychczasowy statek.
-    public static void LoadShip(string fileName)
+    // draught – tylko statki ze zmiennym zanurzeniem; 0 = projektowe.
+    public static void LoadShip(string fileName, double draught = 0.0)
     {
-        ShipParams p = ShipFile.Load(Path.Combine(ShipDir, fileName));
+        ShipParams p = ShipFile.Load(Path.Combine(ShipDir, fileName), draught);
         P = p;
         ShipFileName = fileName;
         Engine.BuildTable(P);
@@ -79,8 +80,7 @@ public static class SimWorld
         Current.NorthEast(Env, out double cn0, out double ce0);
         Current.NorthEast(e, out double cn1, out double ce1);
         double dn = cn0 - cn1, de = ce0 - ce1;
-        S.U += dn * Math.Cos(S.Psi) + de * Math.Sin(S.Psi);
-        S.Vm += -dn * Math.Sin(S.Psi) + de * Math.Cos(S.Psi);
+        Kinematics.AddNorthEast(ref S, dn, de);
         Env = e;
     }
 
@@ -95,6 +95,7 @@ public static class SimWorld
         r.WindSpeed = Env.WindSpeed; r.WindDir = Env.WindDir;
         r.CurSpeed = Env.CurrentSpeed; r.CurDir = Env.CurrentDir;
         r.Depth = Env.Depth;
+        r.Z = S.Z; r.Phi = S.Phi; r.Theta = S.Theta; r.W = S.W; r.P = S.P; r.Q = S.Q;
         return r;
     }
 

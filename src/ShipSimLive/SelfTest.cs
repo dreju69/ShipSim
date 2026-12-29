@@ -251,6 +251,9 @@ public static class SelfTest
         // S1-S4: płytka woda -------------------------------------------------
         ShallowChecks(recDir, shipDir);
 
+        // C1-C7: kontenerowiec 6 DOF -----------------------------------------
+        SelfTest6.Run(recDir, shipDir);
+
         // T ----------------------------------------------------------------
         Console.WriteLine();
         Console.WriteLine("T.  Próby standardowe każdego statku z folderu statki (woda spokojna, prędkość eksploatacyjna)");

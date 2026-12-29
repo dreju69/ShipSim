@@ -367,12 +367,14 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
       this.land.dirty = false; this.#buildLand(own.n, own.e);
     }
 
-    // statek i kołysanie (tylko obraz)
+    // statek: przechył, przegłębienie i nurzanie z modelu 6 DOF (0 dla statków 3 DOF) + kołysanie na fali (tylko obraz)
+    const ak = 0.15;                                       // wygładzenie między odczytami stanu (10 na sekundę)
+    for (const k of ['roll', 'pitch', 'heave']) this[k + '6'] = (this[k + '6'] || 0) + ak * ((own[k] || 0) - (this[k + '6'] || 0));
     const ss = this.seaState, g = this.own;
-    g.position.set(own.e, Math.sin(time * 0.5) * 0.05 * ss, -own.n);
+    g.position.set(own.e, Math.sin(time * 0.5) * 0.05 * ss - this.heave6, -own.n);
     g.rotation.y = -own.hdg * D2R;
-    g.rotation.z = Math.sin(time * 2 * Math.PI / 11) * 0.25 * ss * D2R;
-    g.rotation.x = Math.sin(time * 2 * Math.PI / 7.5 + 1) * 0.08 * ss * D2R;
+    g.rotation.z = Math.sin(time * 2 * Math.PI / 11) * 0.25 * ss * D2R - this.roll6 * D2R;
+    g.rotation.x = Math.sin(time * 2 * Math.PI / 7.5 + 1) * 0.08 * ss * D2R + this.pitch6 * D2R;
     g.updateMatrixWorld();
 
     this.#syncTraffic(time);

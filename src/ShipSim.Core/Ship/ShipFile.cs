@@ -7,11 +7,14 @@ namespace ShipSim.Ship;
 // Klucze pliku = nazwy pól struktury ShipParams (wielkość liter bez znaczenia).
 // Dwa wyjątki dla wygody: prędkość i zakres steru podaje się w stopniach
 // ("RudderRateDegS", "RudderMaxDeg"). Klucze zaczynające się od "_" to opis i źródła – są pomijane.
+// Opcjonalnie "Form": dane kadłuba 6 DOF ze zmiennym zanurzeniem (patrz HullForm.cs) – wtedy wymiary zależne od zanurzenia,
+// masy dodane i pochodne kadłuba są liczone, a nie wczytywane.
 // Opcjonalnie "Shallow": [ { "HOverT": 1.5, "Factors": { "Yv": 2.0, "Nr": 1.3 } }, ... ] – zmierzone mnożniki
 // współczynników na płytkiej wodzie (patrz Environment/ShallowWater.cs) i "ShallowTableOnly": true/false.
 public static class ShipFile
 {
-    public static ShipParams Load(string path)
+    // draught – zanurzenie [m]; używane tylko przez statki z blokiem "Form" (0 = zanurzenie projektowe).
+    public static ShipParams Load(string path, double draught = 0.0)
     {
         string text = File.ReadAllText(path);
         JsonSerializerOptions opt = new JsonSerializerOptions
@@ -29,6 +32,13 @@ public static class ShipFile
             p.RudderRateMax = rate.GetDouble() * Math.PI / 180.0;
         if (doc.RootElement.TryGetProperty("RudderMaxDeg", out JsonElement max))
             p.RudderMax = max.GetDouble() * Math.PI / 180.0;
+
+        if (p.Form != null)
+        {
+            string form = p.Form.Validate();
+            if (form.Length > 0) throw new InvalidDataException("Plik statku " + Path.GetFileName(path) + ": Form:" + form);
+            p.Form.Fill(ref p, draught);
+        }
 
         string missing = Missing(p);
         if (missing.Length > 0)

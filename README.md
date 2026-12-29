@@ -1,10 +1,10 @@
 # ShipSim – symulator manewrowy statku
 
-Symulator ruchu statku na modelu matematycznym MMG (3 stopnie swobody) z mostkiem w przeglądarce:
+Symulator ruchu statku na modelu matematycznym MMG (3 stopnie swobody, a dla jednego ze statków 6) z mostkiem w przeglądarce:
 mapa w barwach ENC, radar z ARPA, widok 3D i przyrządy nawigacyjne. Obliczenia wykonuje program w C# (.NET 10),
 więc działa tak samo na Windows i macOS.
 
-*English: a ship manoeuvring simulator based on the MMG model (3-DOF), with a C# physics core and a browser-based
+*English: a ship manoeuvring simulator based on the MMG model (3-DOF, one ship in 6-DOF), with a C# physics core and a browser-based
 bridge (ENC-style chart, ARPA radar, 3D view, instruments). The interface and documentation are in Polish.*
 
 > **Program nie służy do nawigacji.** Mapa nie zawiera głębokości, a część danych statków jest przyjęta szacunkowo
@@ -39,6 +39,7 @@ Wynik kontroli z chwili publikacji: [docs/raport_kontrolny.txt](docs/raport_kont
 - inne statki, radar ze śledzeniem celów (CPA/TCPA), pora dnia, mgła i stan morza jako obraz.
 
 Statki: KVLCC2 (zbiornikowiec, skala rzeczywista i konfiguracja modelu L7) oraz KCS (kontenerowiec).
+Kontenerowiec 150 × 22 m ma model 6 stopni swobody i zanurzenie wybierane od 6 do 9 m: [docs/model_6dof.md](docs/model_6dof.md).
 Własny statek dodaje się jako plik JSON w `src/ShipSimLive/statki/`, bez zmian w kodzie.
 
 ## Ograniczenia
@@ -46,6 +47,8 @@ Własny statek dodaje się jako plik JSON w `src/ShipSimLive/statki/`, bez zmian
 - Dla KVLCC2 opór R′0 i 16 pochodnych kadłuba to wartości dla skali modelu (Yasukawa i Yoshimura 2015, tab. 3;
   zgodność sprawdzona 13 XII 2026). **Niepotwierdzone** są x′P = −0,48 oraz użycie tego samego R′0 w skali rzeczywistej.
   Cyrkulacja w konfiguracji modelu L7 wychodzi o 4–7 % ciaśniejsza niż w symulacji autorów metody.
+- Kontenerowiec 150 m to statek typowy dla swoich wymiarów, a nie konkretna jednostka: współczynniki pochodzą ze wzorów i z KCS,
+  a prędkość, C_B, śruba, ster i położenie środka ciężkości są założone. Nie porównano go z próbami rzeczywistego statku.
 - Część nadwodna statków, narastanie obrotów i współczynniki ruchu wstecz są założone.
 - Współczynniki wzorów dla płytkiej wody odczytano ze źródeł wtórnych.
 - Poniżej ok. 2 węzłów po wodzie model MMG traci wiarygodność.

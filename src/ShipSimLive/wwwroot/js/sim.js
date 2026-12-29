@@ -71,6 +71,7 @@ export function pose() {
     e: s.y + v * Math.sin(s.cog * D2R) * dt,
     hdg: wrap360(s.hdg + s.rot / 60 * dt),
     t: s.t + dt, cog: s.cog, sog: s.sog,
+    roll: s.rollDeg || 0, pitch: s.pitchDeg || 0, heave: s.heaveM || 0,
   };
 }
 

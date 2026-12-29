@@ -1,7 +1,7 @@
 Statek: KVLCC2 (skala rzeczywista) (kvlcc2.json), Lpp = 320 m; obroty przy 15.5 w: 106.7 obr/min
 
 K0. Plik statki/kvlcc2.json wobec danych wpisanych w kod (Kvlcc2.Create), pole po polu
-        pól: 75, różnych: 0
+        pól: 77, różnych: 0
 
 K1. Cyrkulacja 35° w prawo nagrana w pętli symulatora i policzona analizą nagrania,
     porównana z próbą wsadową z etapu 1 (ShipSim.Core, TurningCircle)
@@ -86,10 +86,58 @@ S3. Płytka woda – tabela pomiarowa w pliku statku: wczytanie, interpolacja w 
 S4. Płytka woda w symulatorze: nagranie ze zmianą głębokości -> zapis -> odczyt -> ponowne przeliczenie
         wierszy: 2040, głębokość w ostatnim wierszu 27.04 m (zadana 27.04 m); największa różnica: pozycja 0.00E+000 m, kurs 0.00E+000°
 
+C1. Wzory na pochodne kadłuba (HullForm.SemiEmpirical) wobec tab. 4 w Taimuri i in. 2020; siły przez 1/2 rho L^2 U^2
+        zgodne (do 2% albo zaokrąglenia tabeli): 28 z 32; niezgodne:
+            KVLCC2 Xvr: -0.00243 wobec -0.00108
+            DTC Xrr: -0.00007 wobec 0.00010
+            KVLCC2 Yrrr: -0.00038 wobec -0.00047
+            DTC Yrrr: 0.00198 wobec 0.00190
+        J'z ze wzoru dla KVLCC2: 0.0126 (z badań 0.011); m'y: 0.244 (z badań 0.223)
+
+C2. Mnożniki statku odniesienia w pliku wobec policzonych z kcs.json (zmierzone / ze wzoru)
+        największa różnica mnożnika 0.0005; pochodnych przypisanych niezgodnie z regułą: 0
+
+C3. Równania 6 DOF: własności, które muszą zachodzić
+        siły Coriolisa bryły nie wykonują pracy: |nu C nu| / suma |składników| <= 2.3E-016
+        cyrkulacja 35° w 6 DOF wobec 3 DOF (te same współczynniki): AD/L 3.593 / 3.590, DT/L 3.177 / 3.163
+        krok 0,1 s wobec 0,05 s: różnica AD 0.150 m, DT 0.019 m
+
+C4. Próby swobodnego zaniku na stojącym statku: okres i tłumienie (nurzanie 0,5 m, przechył 5°, przegłębienie 1°)
+        T[m]  GM[m]   okres [s]: nurzanie  przechył (2 pi/omega wg wzoru 3)  kiwanie   zeta przechyłu (zadana 0.025)
+         6.0   0.97                  6.6      20.0 (18.6)                      7.2        0.023
+         7.0   0.81                  7.2      21.7 (20.4)                      7.7        0.024
+         8.0   0.81                  7.8      21.5 (20.4)                      8.1        0.024
+         8.5   0.86                  8.1      20.8 (19.8)                      8.3        0.024
+         9.0   0.92                  8.4      20.0 (19.1)                      8.4        0.024
+
+C5. Próby standardowe w zakresie zanurzeń (woda spokojna i głęboka, prędkość eksploatacyjna)
+    przechył: + na prawą burtę; analitycznie: V r (KG - T/2) / (g GM), wzór (38) w Taimuri i in.
+        T[m]  D[t]    Cb    n[1/min]  P:AD/L DT/L | L:AD/L DT/L  Dust/L V/V0   zygzak 10/10   20/20 [°]   przechył w cyrkulacji 35° P: do wewn. / na zewn. / ustalony (analit.)
+         6.0   12370  0.610    114.2    3.20  2.97 |  3.33  3.21    2.31  0.32   10.0 / 11.2   18.8 / 13.9     0.2 /  -5.5 / -1.56 (-1.62)
+         7.0   14848  0.627    116.9    3.34  3.00 |  3.46  3.24    2.22  0.32   10.2 / 13.0   19.6 / 15.6     0.3 /  -5.6 / -1.53 (-1.73)
+         8.0   17393  0.643    119.5    3.50  3.11 |  3.62  3.33    2.23  0.31   10.2 / 14.2   20.2 / 17.0     0.3 /  -5.0 / -1.22 (-1.52)
+         8.5   18688  0.650    120.7    3.59  3.18 |  3.70  3.39    2.24  0.31   10.1 / 14.7   20.3 / 17.6     0.4 /  -4.4 / -1.02 (-1.34)
+         9.0   19998  0.657    121.9    3.68  3.26 |  3.79  3.47    2.27  0.31    9.9 / 14.9   20.3 / 18.1     0.4 /  -3.7 / -0.81 (-1.15)
+        Kryteria IMO MSC.137(76): AD <= 4,5 L, DT <= 5 L; zygzak 10/10: 1. przeregulowanie <= 10..20° zależnie od L/V, 20/20: <= 25°.
+
+C6. Statek 6 DOF w pętli symulatora: wiatr, prąd, płytka woda, nagranie -> zapis -> odczyt -> ponowne przeliczenie
+        wiatr 18 m/s z prawej burty, autopilot: przechył -1.62° (oczekiwany ujemny), odchyłka kursu 0.02°, ster -4.6°
+        wierszy 2520, zanurzenie z nagłówka 7.3 m; największa różnica: pozycja 0.00E+000 m, kurs 0.00E+000°
+        cała wstecz, ster 35°, wiatr 25 m/s, 2 h, zanurzenie 6 i 9 m: obliczenia skończone: tak, największy przechył 8.3°
+
+C7. Płytka woda: mnożniki z tab. 7 w Taimuri i in. wobec ilorazów z tab. 4 (KVLCC2, h/T = 1,2) i trend cyrkulacji 35° przy 8 w
+        zgodne do 2%: 15 z 16; niezgodne: Nr: 1.95 wobec 0.98;
+        DT/L przy h/T:   głęb.   3,0    2,0    1,5    1,3    1,2
+        T = 6.0 m:         2.94   2.96   3.19   4.14   5.90   8.94   rośnie monotonicznie: TAK
+        T = 7.5 m:         3.02   3.08   3.39   4.08   4.92   6.31   rośnie monotonicznie: TAK
+        T = 9.0 m:         3.23   3.39   3.84   4.07   4.12   4.97   rośnie monotonicznie: TAK
+
 T.  Próby standardowe każdego statku z folderu statki (woda spokojna, prędkość eksploatacyjna)
     cyrkulacja 35°: AD/L, DT/L w prawo | w lewo;  zygzak: 1. / 2. przeregulowanie [°]
     kcs.json  –  KCS (skala rzeczywista), n = 112.1 obr/min
         cyrkulacja: 3.05, 2.96 | 3.17, 3.18;  zygzak 10/10: 9.7 / 11.2;  20/20: 17.7 / 13.5
+    kontenerowiec_150m.json  –  Kontenerowiec 150 m (6 DOF), n = 120.7 obr/min
+        cyrkulacja: 3.59, 3.18 | 3.70, 3.39;  zygzak 10/10: 10.1 / 14.7;  20/20: 20.3 / 17.6
     kvlcc2_model_L7.json  –  KVLCC2 (konfiguracja modelu L7), n = 105.0 obr/min
         cyrkulacja: 3.13, 3.11 | 3.14, 3.10;  zygzak 10/10: 5.4 / 14.8;  20/20: 12.0 / 17.3
     kvlcc2.json  –  KVLCC2 (skala rzeczywista), n = 106.7 obr/min

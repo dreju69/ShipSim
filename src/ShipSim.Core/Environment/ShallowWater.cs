@@ -32,6 +32,7 @@ namespace ShipSim.Environment;
 //     w_P0(h) / w_P0 = 1 + 0,3356 x + 0,0356 x^2,  x = T / (h - T);
 //     przy pełnych statkach i małym zapasie wody daje wartości niefizyczne (KVLCC2, h/T = 1,2: w_P0 > 1),
 //     dlatego wynik ogranicza się do WakeMax – ograniczenie przyjęte, nie z badań.
+//   Statki z blokiem "Form" (np. kontenerowiec 150 m) używają zamiast powyższych wzorów TaimuriTable7 (niżej).
 //   Bez poprawki (wartości z wody głębokiej, chyba że poda je tabela): masy dodane, opór R'0,
 //     pochodne nieliniowe kadłuba, t_P, współczynniki oddziaływania kadłub–ster (a_H, x'_H, gamma_R, l'_R, epsilon).
 //
@@ -71,7 +72,8 @@ public static class ShallowWater
         double tau = Tau(deep, depth);
         if (tau <= 0.0) return p;
 
-        if (!deep.ShallowTableOnly)
+        if (!deep.ShallowTableOnly && deep.Form != null) TaimuriTable7(ref p, deep, tau);
+        else if (!deep.ShallowTableOnly)
         {
             double cb = deep.Volume / (deep.Lpp * deep.B * deep.D);
             double x = cb * deep.B / deep.D;
@@ -103,6 +105,55 @@ public static class ShallowWater
 
         ShipFile.Derive(ref p);   // masy dodane wymiarowe z (ewentualnie) poprawionych bezwymiarowych
         return p;
+    }
+
+    // Statki liczone z wymiarów (HullForm): komplet mnożników z tab. 7 i wzoru (26) w Taimuri i in., Ocean Eng. 218 (2020) 108103,
+    // dalej [T]. Obejmuje też masy dodane i pochodne nieliniowe, których wzory powyżej nie zmieniają.
+    // Druk a tab. 4 tego artykułu (KVLCC2, h/T = 1,2; kontrola C7):
+    //   f_yv = 1,5 f_nr - 0,5 w druku daje 3,8, a tab. 4 ma 6,2, czyli dokładnie 1,5 f_nv - 0,5 – tak przyjęto;
+    //   N'r: wykładnik 1,5 - 14,28 T/L wg druku daje mnożnik 1,95, a tab. 4 ma 0,98 – NIEROZSTRZYGNIĘTE, przyjęto wzór z druku.
+    // N'vvr i N'vrr: wielomiany z tab. 7 (odtwarzają tab. 4 dla KVLCC2) dla kontenerowca 150 m dają mnożniki od ujemnych do ponad 5
+    // i cyrkulację, która przy malejącej głębokości raz rośnie, raz maleje. Dlatego Apply ich NIE stosuje (wartości z wody głębokiej).
+    // Mnożnik Y'r ogranicza się do [FactorMin, FactorMax] – ograniczenie przyjęte, nie z badań.
+    public const double FactorMin = 0.5, FactorMax = 8.0;
+
+    public static Dictionary<string, double> TaimuriFactors(double L, double B, double T, double cb, double tau)
+    {
+        double y = cb * B / T, z = cb * T / B, q = (1.0 - cb) * T / B;
+        double H = 1.0 / tau - 1.0, H2 = H * H, H3 = H2 * H, H5 = H3 * H2;
+        double b = cb * B * (1.0 + B / L) * (1.0 + B / L) / T;
+        double k0 = 1.0 + 0.0775 / H2 - 0.011 / H3 + 0.000068 / H5;
+        double k1 = -0.0643 / H + 0.0724 / H2 - 0.0113 / H3 + 0.0000767 / H5;
+        double k2 = B / T > 4.0 ? 0.137 * T / (H * B) : 0.0342 / H;
+        double F(double c1, double c2) => k0 + c1 * k1 * b + c2 * k2 * b * b;
+        double Poly(double a1, double a2, double a3) => Math.Clamp(1.0 + tau * (a1 + tau * (a2 + tau * a3)), FactorMin, FactorMax);
+        double gv = F(2.0 / 3.0, 8.0 / 15.0), gnr = F(8.0 / 15.0, 40.0 / 105.0), fyr = F(0.4, 24.0 / 105.0);
+        double fnv = F(1.0, 1.0), fnr = F(0.5, 1.0 / 3.0), fyv = 1.5 * fnv - 0.5;
+        return new Dictionary<string, double>
+        {
+            ["MyNd"] = gv, ["JzNd"] = gnr,
+            ["Xvv"] = fyv, ["Xvvvv"] = fyv, ["Xrr"] = fnr, ["Xvr"] = fyr,
+            ["Yv"] = Kijima(tau, 0.4 * y), ["Yvvv"] = fyv, ["Yrrr"] = gnr, ["Yvvr"] = fyv, ["Yvrr"] = fyv,
+            ["Yr"] = Poly(-5.5 * y * y + 26.0 * y - 31.5, 37.0 * y * y - 185.0 * y + 230.0, -38.0 * y * y + 197.0 * y - 250.0),
+            ["Nv"] = fnv, ["Nvvv"] = fyv, ["Nrrr"] = gnr, ["Nr"] = Kijima(tau, 1.5 - 14.28 * T / L),
+            ["Nvvr"] = Poly(91.0 * z - 25.0, -515.0 * z + 144.0, 508.0 * z - 143.0),
+            ["Nvrr"] = Poly(40.0 * y - 88.0, -295.0 * y + 645.0, 312.0 * y - 678.0),
+        };
+    }
+
+    static void TaimuriTable7(ref ShipParams p, in ShipParams deep, double tau)
+    {
+        ShipParams src = deep;
+        double L = deep.Lpp, B = deep.B, T = deep.D, cb = deep.Volume / (L * B * T);
+        foreach (KeyValuePair<string, double> f in TaimuriFactors(L, B, T, cb, tau))
+            if (f.Key != "Nvvr" && f.Key != "Nvrr") Field(ref p, f.Key) = Field(ref src, f.Key) * f.Value;
+        // wzór (26): strumień nadążający i ssanie (Amin i Hasegawa 2010)
+        double a = cb * L / T, c = cb * L / B;
+        p.Wp0 = Math.Min(deep.Wp0 * Math.Max(1.0, 1.0 + (-4.932 + 0.6425 * a - 0.0165 * a * a) * Math.Pow(tau, 1.655)), Math.Max(WakeMax, deep.Wp0));
+        double ft = 1.0 + (29.495 - 14.089 * c + 1.6486 * c * c) * (1.0 / 250.0 - 7.0 / 200.0 * tau - 13.0 / 125.0 * tau * tau);
+        p.Tp = Math.Clamp(1.0 - (1.0 - deep.Tp) * ft, 0.0, 0.5);
+        // wzór (25): opór lepkości (Raven 2016); T/h ograniczone do 0,5 – zakres wzoru
+        p.R0 = deep.R0 * (1.0 + 0.57 * Math.Pow(Math.Min(tau, 0.5), 1.79));
     }
 
     static double Kijima(double tau, double n) => 1.0 / Math.Pow(1.0 - tau, n) - tau;

@@ -92,7 +92,9 @@ app.MapGet("/api/ship", () =>
 {
     lock (SimWorld.Lock)
         return new ShipDto(SimWorld.ShipFileName, SimWorld.P.Name, SimWorld.P.Lpp, SimWorld.P.Loa, SimWorld.P.B, SimWorld.P.D,
-                           Engine.ServiceSpeedKn, Engine.AsternSpeedKn, Engine.RpsMax * 60, SimWorld.P.RudderMax / Deg);
+                           Engine.ServiceSpeedKn, Engine.AsternSpeedKn, Engine.RpsMax * 60, SimWorld.P.RudderMax / Deg,
+                           SimWorld.P.S6 != null, SimWorld.P.Form?.TMin ?? 0, SimWorld.P.Form?.TMax ?? 0,
+                           SimWorld.P.Volume * SimWorld.P.Rho / 1000, SimWorld.P.S6?.GMT ?? 0);
 });
 
 app.MapGet("/api/state", () =>
@@ -113,7 +115,8 @@ app.MapGet("/api/state", () =>
             stw < 2.0,
             SimWorld.PendingEnv.Depth, SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth / SimWorld.P.D : 0.0,
             SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth - SimWorld.P.D : 0.0,
-            ShallowWater.FrH(stw * Engine.KnToMs, SimWorld.Env.Depth), ShallowWater.FrHLimit);
+            ShallowWater.FrH(stw * Engine.KnToMs, SimWorld.Env.Depth), ShallowWater.FrHLimit,
+            r.Phi / Deg, r.Theta / Deg, r.Z);
     }
 });
 
@@ -135,7 +138,7 @@ app.MapPost("/api/ship/select", (ShipSelectIn r) =>
     if (r.File == null || !Regex.IsMatch(r.File, @"^[A-Za-z0-9_\-]+\.json$")) return Results.BadRequest(new { error = "Niepoprawna nazwa pliku." });
     lock (SimWorld.Lock)
     {
-        try { SimWorld.LoadShip(r.File); }
+        try { SimWorld.LoadShip(r.File, r.Draught is double d && double.IsFinite(d) ? d : 0.0); }
         catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
     }
     return Results.Ok();
@@ -267,7 +270,7 @@ app.MapGet("/api/rec/get", (string file) =>
     double[] rud = new double[n], rot = new double[n], rpm = new double[n], rpmOrd = new double[n];
     double?[] rudOrd = new double?[n], hdgOrd = new double?[n];
     double[] wind = new double[n], windDir = new double[n], cur = new double[n], curDir = new double[n];
-    double[] depth = new double[n];
+    double[] depth = new double[n], roll = new double[n], pitch = new double[n], heave = new double[n];
     for (int i = 0; i < n; i++)
     {
         TrialRow r = rows[i];
@@ -281,6 +284,7 @@ app.MapGet("/api/rec/get", (string file) =>
         wind[i] = r.WindSpeed / Engine.KnToMs; windDir[i] = TrialFile.Deg360(r.WindDir);
         cur[i] = r.CurSpeed / Engine.KnToMs; curDir[i] = TrialFile.Deg360(r.CurDir);
         depth[i] = r.Depth;
+        roll[i] = r.Phi / Deg; pitch[i] = r.Theta / Deg; heave[i] = r.Z;
     }
     // Ponowne przeliczenie – z danymi statku, na którym wykonano próbę (z jego aktualnego pliku).
     double? ePos = null, ePsiDeg = null;
@@ -291,10 +295,11 @@ app.MapGet("/api/rec/get", (string file) =>
     {
         try
         {
-            ShipParams sp = ShipFile.Load(shipPath);
+            ShipParams sp = ShipFile.Load(shipPath, meta.Draught);
             lock (SimWorld.Lock)      // tablica obrotów i czas narastania należą do statku wczytanego w symulatorze
             {
                 if (meta.ShipFile != SimWorld.ShipFileName) resimNote = "do kontroli trzeba wybrać w symulatorze statek " + meta.ShipFile;
+                else if (sp.D != SimWorld.P.D) resimNote = FormattableString.Invariant($"do kontroli trzeba ustawić w symulatorze zanurzenie {sp.D:0.##} m");
                 else { TrialFile.Resimulate(rows, sp, out double a, out double b); ePos = a; ePsiDeg = b / Deg; }
             }
         }
@@ -303,7 +308,7 @@ app.MapGet("/api/rec/get", (string file) =>
     return Results.Ok(new
     {
         file, name, lpp, t, x, y, hdg, psi, sog, stw, cog, drift, rud, rudOrd, hdgOrd, rot, rpm, rpmOrd,
-        wind, windDir, cur, curDir, depth,
+        wind, windDir, cur, curDir, depth, roll, pitch, heave, sixDof = rows.Any(r => r.Phi != 0.0), draught = meta.Draught,
         lat0 = double.IsNaN(meta.Lat0) ? (double?)null : meta.Lat0, lon0 = double.IsNaN(meta.Lon0) ? (double?)null : meta.Lon0,
         metrics = TrialAnalysis.Compute(rows, lpp),
         shipName = meta.ShipName, shipFile = meta.ShipFile, loa = meta.Loa, b = meta.B,
@@ -323,21 +328,23 @@ else
 app.Run();
 
 // ---------------------------------------------------------------- dane wymieniane z interfejsem
-record ShipDto(string File, string Name, double Lpp, double Loa, double B, double Draught, double MaxSpeedKn, double AsternSpeedKn, double MaxRpm, double MaxRudderDeg);
+record ShipDto(string File, string Name, double Lpp, double Loa, double B, double Draught, double MaxSpeedKn, double AsternSpeedKn, double MaxRpm, double MaxRudderDeg,
+    bool SixDof, double DraughtMin, double DraughtMax, double DisplacementT, double Gm);   // DraughtMax = 0: zanurzenie stałe
 record StateDto(double T, bool Running, double TimeScale,
     double X, double Y, double Hdg, double Cog, double Sog, double Stw, double Drift, double Rot,
     double Rudder, double Rpm, double UKn, double VKn,
     int Mode, double RudderOrd, double HeadingOrd, double ApLimit, double SpeedOrd, double RpmOrd,
     double WindKn, double WindDir, double CurrentKn, double CurrentDir,
     bool Recording, string RecName, int RecRows, bool LowSpeed,
-    double DepthM, double HOverT, double UkcM, double FrH, double FrHLimit);
+    double DepthM, double HOverT, double UkcM, double FrH, double FrHLimit,
+    double RollDeg, double PitchDeg, double HeaveM);   // przechył + na prawą, przegłębienie + dziób w górę, z + w dół
 record OrdersIn(int? Mode, double? RudderDeg, double? HeadingDeg, double? ApLimitDeg, double? SpeedKn);
 record EnvIn(double? WindKn, double? WindDirDeg, double? CurrentKn, double? CurrentDirDeg, double? DepthM);
 record SimIn(bool? Running, double? TimeScale);
 record ResetIn(double SpeedKn, double HeadingDeg);
 record QuitIn(bool? Quit);
 record RecIn(string? Name);
-record ShipSelectIn(string? File);
+record ShipSelectIn(string? File, double? Draught);
 record GeoIn(double? Lat, double? Lon);
 record ShipInfo(string File, string Name, string Error);
 record RecInfo(string File, string Name, long SizeKb);

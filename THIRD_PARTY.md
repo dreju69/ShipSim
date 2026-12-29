@@ -22,4 +22,6 @@ Repozytorium zawiera same wartości liczbowe i wzory, bez tekstów i rysunków z
 - Dai K., Li Y., Polish Maritime Research 2019 nr 4 – dane i wyniki porównawcze KVLCC2.
 - Kołodziej R., Hoffmann P., Polish Maritime Research 2(110) 2021, 46–53 – KCS.
 - SIMMAN 2020, Case 3.2 (MARIN) – charakterystyka śruby KCS.
+- Taimuri G. i in., Ocean Engineering 218 (2020) 108103 – równania 6 DOF, wzory na masy dodane, pochodne kadłuba i płytką wodę.
+- Fossen T.I., Fjellstad O.E., J. Mathematical Modelling of Systems 1 (1995) – równania ruchu w 6 stopniach swobody.
 - Kijima K. i in., MARSIM & ICSM 90; Rotteveel E., praca magisterska, TU Delft 2013 – płytka woda.

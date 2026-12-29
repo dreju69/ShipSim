@@ -115,6 +115,7 @@ const chartDefs = [
   { title: 'Prędkość kątowa', unit: '°/min', d: 1, series: [{ key: 'rot', label: 'ROT', c: C1 }] },
   { title: 'Dryf', unit: '°', d: 1, series: [{ key: 'drift', label: 'kąt dryfu', c: C1 }] },
   { title: 'Obroty śruby', unit: '/min', d: 1, series: [{ key: 'rpm', label: 'rzeczywiste', c: C1 }, { key: 'rpmOrd', label: 'zadane', c: C2, dash: true }] },
+  { title: 'Przechył i przegłębienie', unit: '°', d: 2, onlyIf: r => r.sixDof, note: 'przechył + na prawą burtę, przegłębienie + dziób w górę', series: [{ key: 'roll', label: 'przechył', c: C1 }, { key: 'pitch', label: 'przegłębienie', c: C2, dash: true }] },
   { title: 'Głębokość', unit: 'm', d: 1, onlyIf: r => r.depth && r.depth.some(v => v > 0), series: [{ key: 'depth', label: 'głębokość (0 = głęboka)', c: C1 }] },
 ];
 const charts = [];
