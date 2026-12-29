@@ -11,6 +11,7 @@ import { traffic, setupTraffic, updateTraffic, velNE } from './traffic.js';
 import { Chart, predict } from './chart.js';
 import { Radar } from './radar.js';
 import { View3D } from './view3d.js';
+import { ShipPreview } from './shippreview.js';
 import * as G from './instruments.js';
 import { layerPicker, encForTimeOfDay } from './layers.js';
 import { T as TC, alpha, bindThemePicker, themeName } from './theme.js';
@@ -33,7 +34,7 @@ const saveCfg = () => localStorage.setItem('shipsim.cfg', JSON.stringify(cfg));
 let runInfo = JSON.parse(localStorage.getItem('shipsim.run') || 'null');
 
 let mode = 'setup', viewMode = 'split', radarOn = true;
-let setupChart, chart, radar, v3d;
+let setupChart, chart, radar, v3d, preview;
 let trail = [], trailT = -1;
 let telIdx = 5;
 
@@ -46,7 +47,10 @@ async function initSetup() {
     if (list.find(s => s.file === cfg.ship && !s.error)) $('shipSel').value = cfg.ship;
     $('srvNote').textContent = '';
   } catch { $('srvNote').textContent = 'Brak połączenia z programem ShipSimLive (dotnet run).'; }
-  try { await loadShip(); } catch { }
+  try { await loadShip(); await matchShip(); } catch { }
+  // model 3D wybranego statku; bez WebGL ekran startowy działa dalej, tylko bez podglądu
+  try { preview = new ShipPreview($('shipPreview'), { visible: () => mode === 'setup' }); }
+  catch { $('shipPreview').parentElement.hidden = true; }
   $('shipSel').onchange = async () => {
     cfg.ship = $('shipSel').value; saveCfg();
     const r = await post('/api/ship/select', { file: cfg.ship });
@@ -94,6 +98,17 @@ async function initSetup() {
   refreshSetup();
 }
 
+// Po ponownym uruchomieniu programu serwer ma statek domyślny, a przeglądarka pamięta ostatni wybór.
+// Trwająca symulacja ma pierwszeństwo; w przeciwnym razie serwer dostaje statek z listy.
+async function matchShip() {
+  const want = $('shipSel').value;
+  if (!want || sim.ship.file === want) return;
+  const st = await (await fetch('/api/state', { cache: 'no-store' })).json();
+  if (st.t > 0) { cfg.ship = $('shipSel').value = sim.ship.file; return; }
+  const r = await post('/api/ship/select', { file: want });
+  if (r.ok) await loadShip();
+}
+
 function fillInputs() {
   $('stHdg').value = cfg.hdg; $('stSpd').value = cfg.spd; $('wDir').value = cfg.wDir; $('wKn').value = cfg.wKn;
   $('cDir').value = cfg.cDir; $('cKn').value = cfg.cKn; $('depth').value = cfg.depth; $('tod').value = cfg.tod; $('vis').value = cfg.vis; $('sea').value = cfg.sea;
@@ -103,6 +118,7 @@ function fillInputs() {
 function refreshSetup() {
   saveCfg();
   const s = sim.ship;
+  preview?.show(s);
   $('shipInfo').textContent = `${s.name}: LOA ${fx(s.loa, 0)} m, Lpp ${fx(s.lpp, 0)} m, B ${fx(s.b, 0)} m, T ${fx(s.draught, 1)} m; prędkość eksploatacyjna ${fx(s.maxSpeedKn, 1)} w, wstecz do ${fx(s.asternSpeedKn, 1)} w.`;
   $('sumShip').textContent = `${s.name.split(' ')[0]} · ${fx(s.loa, 0)} m`;
   const pl = PLACES[cfg.place];
