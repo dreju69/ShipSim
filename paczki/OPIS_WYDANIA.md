@@ -1,10 +1,14 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 1.0.1**
+**Zmiany w 1.1.0**
 
-- Granice administracyjne, obszary chronione, strefy niebezpieczne i podpisy na wodzie nie są już traktowane jako ląd.
-- Przycisk AP reaguje na każde kliknięcie. Wyłączenie autopilota ustawia ster w położeniu zero (midship).
-- Nastawy steru co 5° na obie burty.
+- Nowy statek: kontenerowiec 150 × 22 m z modelem 6 stopni swobody. Zanurzenie od 6 do 9 m wybiera się na ekranie startowym.
+- Przechył, przegłębienie i nurzanie tego statku na mostku, a w analizie nagrań wykres przechyłu i przegłębienia.
+- Obracający się model 3D wybranego statku na ekranie startowym.
+- Modele 3D poszczególnych statków także w widoku z mostka.
+- Po ponownym uruchomieniu programu lista statków zgadza się z wczytanym statkiem.
+
+Kontenerowiec 150 m to statek typowy dla swoich wymiarów, a nie konkretna jednostka. Część danych jest założona, a wyników nie porównano z próbami rzeczywistego statku. Szczegóły: `docs/model_6dof.md` w repozytorium.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 

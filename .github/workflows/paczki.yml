@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 env:
-  WERSJA: 1.0.1
+  WERSJA: 1.1.0
   DOTNET_NOLOGO: "1"
 jobs:
   paczka:
