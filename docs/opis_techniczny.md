@@ -58,6 +58,7 @@ Zmiana statku ustawia symulację od nowa i odrzuca nagranie w toku.
 | `kvlcc2_model_L7.json` | ten sam statek w konfiguracji badań modelowych (w_P0 = 0,40) | służy do porównania z opublikowanymi wynikami |
 | `kcs.json` | KCS, kontenerowiec 230 × 32,2 m, skala rzeczywista | kadłub, śruba i ster ze źródeł podanych w pliku; C1, C2, część nadwodna i ruch wstecz założone |
 | `kontenerowiec_150m.json` | kontenerowiec 150 × 22 m, zanurzenie 6–9 m, 6 stopni swobody | współczynniki ze wzorów i z KCS, reszta założona – [model_6dof.md](model_6dof.md) |
+| `agath.json` i 10 innych zbiornikowców | zbiornikowce 92–168 m, zanurzenie zmienne, 6 stopni swobody | wymiary z kart statków, współczynniki ze wzorów i z KVLCC2, reszta założona – [statki_1.1.1.md](statki_1.1.1.md) |
 
 Porównanie z publikacją (konfiguracja modelu L7, kontrola T w `raport_kontrolny.txt`):
 

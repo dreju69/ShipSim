@@ -5,6 +5,7 @@
 // Układ: +y w górę (0 = wodnica), dziób w stronę -z, prawa burta +x. Funkcje poniżej liczą w X = -z (naprzód).
 
 import * as THREE from '../lib/three.module.min.js';
+import { CHEM_CATALOG, dressChem } from './chemtankers.js';
 
 // Kształt typu statku. Długości jako część Loa, szerokości jako część B/2; pary [na wodnicy, na pokładzie].
 const TANKER = {
@@ -22,6 +23,7 @@ const CONTAINER = {
 
 // Pierwszy pasujący wpis wygrywa. Statek spoza listy dostaje model wg nazwy, a na końcu wg prędkości.
 const CATALOG = [
+  ...CHEM_CATALOG,
   [/^kcs/i, { ...CONTAINER, depth: 19, dp: 7.9 }],
   [/^kontenerowiec_150m/i, { ...CONTAINER, depth: 12.4, dp: 5.2, hull: 0x7d2630, house: 0.1 }],
   [/^kvlcc2.*l7/i, { ...TANKER, depth: 30, dp: 9.86, hull: 0x2c5a78, deck: 0x3f6b55 }],
@@ -42,13 +44,17 @@ const mat = (color, o) => new THREE.MeshLambertMaterial({ color, ...o });
 
 // Kadłub jako siatka wodnic. Zwraca grupę i funkcję half(X) = połowa szerokości pokładu.
 function buildHull(d, s) {
-  const { L, B, T, fb } = d, hb = B / 2, N = 72;
+  const { L, B, T, fb } = d, hb = B / 2, N = s.N || 72;
   const FP = L / 2 - s.rake * L - (s.bulb > s.rake ? (s.bulb - s.rake) * L : 0);
-  const deckY = X => fb * (1 + s.sheer * step(L * 0.385, L * 0.42, X));
+  // wysokość pokładu; rufówka i dziobówka (poop, fcle) wznoszą się nad pokład ładunkowy na odcinku 0,045 L
+  const { poop, fcle } = s, rampL = 0.045 * L;
+  const deckY = X => fb * (1 + s.sheer * step(L * 0.385, L * 0.42, X))
+    + (poop ? poop[1] * (1 - step(-L / 2 + poop[0] * L, -L / 2 + poop[0] * L + rampL, X)) : 0)
+    + (fcle ? fcle[1] * step(L / 2 - fcle[0] * L - rampL, L / 2 - fcle[0] * L, X) : 0);
   const R = s.bilge * B;
 
   // wodnica na poziomie q: q < 0 pod wodą (-1 = stępka), q > 0 nad wodą (1 = pokład)
-  const level = q => {
+  const section = q => {
     const u = Math.max(0, q), w = Math.max(0, -q);
     const xf = FP + s.rake * L * u ** 1.3 - 0.012 * L * w ** 4;
     const xa = -L / 2 + 0.052 * L * step(0.02, 0.45, w);
@@ -64,7 +70,10 @@ function buildHull(d, s) {
       const h = hb * Math.min(fwd, aft);
       return h - inset * h / hb;
     };
-    const pts = [];
+    return { xa, xf, half };
+  };
+  const level = q => {
+    const { xa, xf, half } = section(q), pts = [];
     for (let i = 0; i <= N; i++) {
       const X = lerp(xa, xf, (1 - Math.cos(Math.PI * i / N)) / 2);
       pts.push([half(X), q >= 0 ? q * deckY(X) : q * T, X]);
@@ -102,8 +111,10 @@ function buildHull(d, s) {
   loft([side(deck, 1), side(deck, -1)], mD);
 
   // gruszka dziobowa
+  if (s.bulb > 0) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mB);
   bulb.scale.set(B * 0.085, T * 0.27, s.bulb * L * 2); bulb.position.set(0, -T * 0.62, -(L / 2 - s.bulb * L * 2)); g.add(bulb);
+  }
 
   // śruba i ster
   const dp = s.dp || s.dpRatio * T, bronze = mat(0xc79a4b), Xp = -L / 2 + 0.052 * L - dp * 0.12, yp = -T + dp * 0.54;
@@ -119,7 +130,7 @@ function buildHull(d, s) {
   rud.position.set(0, -T * 0.94 + rh / 2, -(Xp - dp * 0.2 - rl / 2)); g.add(rud);
 
   // reling wzdłuż krawędzi pokładu
-  const rail = [], hR = Math.min(1.6, fb * 0.22);
+  const rail = [], hR = s.railH || Math.min(1.6, fb * 0.22);
   for (const sg of [1, -1]) {
     const e = side(deck, sg);
     for (let i = 0; i < N; i++) for (const h of [hR * 0.5, hR]) rail.push(e[i][0] * 0.985, e[i][1] + h, e[i][2], e[i + 1][0] * 0.985, e[i + 1][1] + h, e[i + 1][2]);
@@ -138,7 +149,7 @@ function buildHull(d, s) {
   loft(foam, fm);
   const ring = g.children[g.children.length - 1]; ring.name = 'piana'; ring.position.y = L * 0.0012; ring.renderOrder = 2; ring.castShadow = ring.receiveShadow = false;
 
-  return { group: g, half: deck.half, deckY };
+  return { group: g, half: deck.half, deckY, level: section, halfAt: (q, X) => section(q).half(X) };
 }
 
 // Elementy pokładowe: y to spód bryły, X to położenie wzdłuż statku (naprzód dodatnie).
@@ -287,7 +298,7 @@ export function buildShipModel(ship) {
   const d = { L, B: ship.b, T, fb: (s.depth || s.depthRatio * T) - T };
   const hull = buildHull(d, s), g = new THREE.Group();
   g.add(hull.group);
-  const pts = (s.type === 'container' ? dressContainer : dressTanker)(g, d, s, hull);
+  const pts = ({ container: dressContainer, chem: dressChem }[s.type] || dressTanker)(g, d, s, hull, { kit, mat, M });
   g.userData = { ...d, type: s.type, ...pts };
   return g;
 }

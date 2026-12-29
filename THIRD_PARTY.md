@@ -13,6 +13,12 @@
 - Znaki nawigacyjne: [OpenSeaMap](https://www.openseamap.org/) oraz dane OpenStreetMap przez Overpass API.
 - Podkłady do wyboru: styl HOT (OpenStreetMap France) i [OpenTopoMap](https://opentopomap.org/) (CC-BY-SA).
 
+## Dane statków
+
+- Wymiary i nośność jedenastu zbiornikowców: karty statków na stronie [unibaltic.pl](https://www.unibaltic.pl/). Dane uzupełniające:
+  scheepvaartwest.be, polandatsea.com, ship-photos.de, shipnext.com. W repozytorium są same liczby, bez kart, zdjęć i znaków armatora.
+  Projekt nie jest związany z armatorem.
+
 ## Publikacje, z których pochodzą dane i wzory
 
 Repozytorium zawiera same wartości liczbowe i wzory, bez tekstów i rysunków z publikacji.

@@ -52,7 +52,7 @@ async function initSetup() {
   try { preview = new ShipPreview($('shipPreview'), { visible: () => mode === 'setup' }); }
   catch { $('shipPreview').parentElement.hidden = true; }
   $('shipSel').onchange = async () => {
-    cfg.ship = $('shipSel').value; saveCfg();
+    cfg.ship = $('shipSel').value; cfg.draught = null; saveCfg();      // nowy statek zaczyna od swojego zanurzenia projektowego
     await selectShip();
   };
   $('draught').onchange = async () => {

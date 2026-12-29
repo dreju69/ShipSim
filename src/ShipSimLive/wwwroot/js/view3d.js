@@ -152,7 +152,7 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
     lamp(0xff3030, -eye.wing, eye.y, eye.z + 1); lamp(0x30ff60, eye.wing, eye.y, eye.z + 1);
     this.scene.add(g);
     this.own = g; this.eye = eye;
-    this.orbit.dist = Math.max(280, 1.8 * L);
+    this.orbit.dist = Math.max(200, 1.8 * L);
     this.ownDims = { L, B };
   }
 
