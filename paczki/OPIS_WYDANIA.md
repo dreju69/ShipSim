@@ -1,14 +1,13 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 1.1.0**
+**Zmiany w 1.1.1**
 
-- Nowy statek: kontenerowiec 150 × 22 m z modelem 6 stopni swobody. Zanurzenie od 6 do 9 m wybiera się na ekranie startowym.
-- Przechył, przegłębienie i nurzanie tego statku na mostku, a w analizie nagrań wykres przechyłu i przegłębienia.
-- Obracający się model 3D wybranego statku na ekranie startowym.
-- Modele 3D poszczególnych statków także w widoku z mostka.
-- Po ponownym uruchomieniu programu lista statków zgadza się z wczytanym statkiem.
+- Jedenaście nowych statków: zbiornikowce Agath, Alvanith, Amaranth, Amazonith, Amethyst, Amonith, Amuleth, Apatyth (2004 i 2024), Aragonith i Azuryth, od 92 do 168 m długości.
+- Każdy ma model 6 stopni swobody i zanurzenie wybierane na ekranie startowym.
+- Każdy ma własny model 3D na ekranie startowym oraz własny widok z mostka i z zewnątrz.
+- Po zmianie statku zanurzenie ustawia się na wartość projektową nowego statku.
 
-Kontenerowiec 150 m to statek typowy dla swoich wymiarów, a nie konkretna jednostka. Część danych jest założona, a wyników nie porównano z próbami rzeczywistego statku. Szczegóły: `docs/model_6dof.md` w repozytorium.
+Wymiary statków są prawdziwe, ale część danych jest założona, a wyników nie porównano z próbami rzeczywistych statków. Szczegóły: `docs/statki_1.1.1.md` w repozytorium.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 
