@@ -1,4 +1,4 @@
-# Buduje paczki do pobrania i uruchamia każdą na jej systemie. Gdy wszystkie przejdą, dołącza je do SZKICU wydania
+# Buduje paczki do pobrania i uruchamia je (poza Apple Silicon, patrz niżej). Gdy wszystkie przejdą, dołącza je do SZKICU wydania
 # (Releases, widoczny tylko dla właściciela repozytorium). Szkic publikuje się ręcznie.
 name: Paczki
 on:
@@ -17,7 +17,9 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, rid: win-x64 }
-          - { os: macos-15, rid: osx-arm64 }
+          # Brak wolnych komputerów arm64 (29 XII 2026), więc paczka Apple Silicon powstaje na Macu Intel i nie jest tu uruchamiana.
+          # Przed publikacją trzeba ją sprawdzić na Macu z procesorem Apple: paczki/sprawdz.sh <plik.zip>
+          - { os: macos-15-intel, rid: osx-arm64 }
           - { os: macos-15-intel, rid: osx-x64 }
     runs-on: ${{ matrix.os }}
     defaults:
@@ -33,11 +35,21 @@ jobs:
         run: command -v zip || choco install zip -y --no-progress
       - name: Budowa
         run: paczki/zbuduj.sh "$WERSJA" ${{ matrix.rid }}
+      - name: Kontrola paczki Apple Silicon bez uruchamiania
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          T=$(mktemp -d); ditto -x -k paczki/wynik/*.zip "$T"; APP=$(echo "$T"/*/ShipSim.app)
+          [ "$(lipo -archs "$APP/Contents/MacOS/ShipSim")" = arm64 ]
+          codesign --verify --deep --strict "$APP"
+          diff -r paczki/ikona/ShipSim.icns "$APP/Contents/Resources/ShipSim.icns"
+          diff -r src/ShipSimLive/statki "$APP/Contents/Resources/statki"
+          diff -r src/ShipSimLive/wwwroot "$APP/Contents/Resources/wwwroot"
       - name: Uruchomienie paczki
+        if: matrix.rid != 'osx-arm64'
         timeout-minutes: 5
         run: paczki/sprawdz.sh paczki/wynik/*.zip
       - name: Start przez Finder i ocena Gatekeepera (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.rid != 'osx-arm64'
         timeout-minutes: 3
         run: |
           sw_vers; uname -m
