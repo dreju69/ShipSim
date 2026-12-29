@@ -6,6 +6,7 @@ Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba
 - Każdy ma model 6 stopni swobody i zanurzenie wybierane na ekranie startowym.
 - Każdy ma własny model 3D na ekranie startowym oraz własny widok z mostka i z zewnątrz.
 - Po zmianie statku zanurzenie ustawia się na wartość projektową nowego statku.
+- Program ma własną ikonę w systemach macOS i Windows.
 
 Wymiary statków są prawdziwe, ale część danych jest założona, a wyników nie porównano z próbami rzeczywistych statków. Szczegóły: `docs/statki_1.1.1.md` w repozytorium.
 

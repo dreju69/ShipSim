@@ -6,6 +6,7 @@
   <key>CFBundleDisplayName</key><string>ShipSim</string>
   <key>CFBundleIdentifier</key><string>io.github.dreju69.shipsim</string>
   <key>CFBundleExecutable</key><string>ShipSim</string>
+  <key>CFBundleIconFile</key><string>ShipSim</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@WERSJA@</string>
   <key>CFBundleVersion</key><string>@WERSJA@</string>

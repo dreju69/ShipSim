@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>ShipSimLive</RootNamespace>
+    <!-- Ikona pliku .exe w Windows; powstaje w paczki/ikona/generuj.py. -->
+    <ApplicationIcon>..\..\paczki\ikona\ShipSim.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

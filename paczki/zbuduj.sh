@@ -42,7 +42,7 @@ for RID in "$@"; do
     APP="$DIR/ShipSim.app/Contents"; mkdir -p "$APP/MacOS" "$APP/Resources"
     sed "s/@WERSJA@/$VER/g" paczki/Info.plist > "$APP/Info.plist"
     cp "$PUB/ShipSimLive" "$APP/MacOS/ShipSim"; chmod +x "$APP/MacOS/ShipSim"
-    cp -R "$PUB/wwwroot" "$PUB/statki" "$APP/Resources/"
+    cp -R "$PUB/wwwroot" "$PUB/statki" paczki/ikona/ShipSim.icns "$APP/Resources/"
     sed "s/@WERSJA@/$VER/" paczki/CZYTAJ_macOS.txt > "$DIR/CZYTAJ.txt"
     # Podpis ad hoc całego pakietu (bez certyfikatu Apple). Bez niego macOS zgłasza „aplikacja uszkodzona”.
     codesign --force --sign - "$DIR/ShipSim.app"
