@@ -36,7 +36,8 @@ Wynik kontroli z chwili publikacji: [docs/raport_kontrolny.txt](docs/raport_kont
 - wiatr, prąd jednorodny i płytka woda o stałej głębokości,
 - ruch wstecz (model zastępczy – oddaje kierunki zjawisk, nie liczby),
 - nagrywanie prób do CSV i ich analiza: wysunięcie, średnica taktyczna, tor na mapie, wykresy,
-- inne statki, radar ze śledzeniem celów (CPA/TCPA), pora dnia, mgła i stan morza jako obraz.
+- inne statki, radar ze śledzeniem celów (CPA/TCPA), pora dnia, mgła i stan morza jako obraz,
+- obracający się model 3D wybranego statku na ekranie startowym (uproszczony, z wymiarów statku).
 
 Statki: KVLCC2 (zbiornikowiec, skala rzeczywista i konfiguracja modelu L7) oraz KCS (kontenerowiec).
 Kontenerowiec 150 × 22 m ma model 6 stopni swobody i zanurzenie wybierane od 6 do 9 m: [docs/model_6dof.md](docs/model_6dof.md).
