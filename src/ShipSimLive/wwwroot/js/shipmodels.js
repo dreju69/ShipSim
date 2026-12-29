@@ -1,4 +1,4 @@
-// Modele 3D statków do wyboru na ekranie startowym (Three.js, bez zewnętrznych plików modeli).
+// Modele 3D statków: podgląd na ekranie startowym i własny statek w widoku 3D (Three.js, bez plików modeli).
 // Kadłub powstaje z wymiarów z pliku statku (Loa, B, zanurzenie) i parametrów kształtu dla typu statku:
 // część podwodna z gruszką, stewą, śrubą i sterem, burty, pokład. Nadbudówki, rurociągi i kontenery to
 // uproszczony obraz typowej jednostki danego typu; linie teoretyczne nie są odtworzone, fizyka z tego nie korzysta.
@@ -136,7 +136,7 @@ function buildHull(d, s) {
   for (const f of foam) f.push(f[0]);
   const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
   loft(foam, fm);
-  const ring = g.children[g.children.length - 1]; ring.position.y = L * 0.0012; ring.renderOrder = 2; ring.castShadow = ring.receiveShadow = false;
+  const ring = g.children[g.children.length - 1]; ring.name = 'piana'; ring.position.y = L * 0.0012; ring.renderOrder = 2; ring.castShadow = ring.receiveShadow = false;
 
   return { group: g, half: deck.half, deckY };
 }
@@ -154,6 +154,7 @@ function kit(g) {
 const M = () => ({ white: mat(0xeeeee8), glass: mat(0x1c2c38), dark: mat(0x23272d), grey: mat(0x9aa19f), pipe: mat(0xb9b29c), yellow: mat(0xd9a326), orange: mat(0xe8641b), green: mat(0x4a6b58) });
 
 // Nadbudówka: pokłady z rzędami okien, mostek ze skrzydłami, maszt radarowy.
+// Zwraca punkt obserwacji: tuż przed oknami mostka, na wysokości oczu (x skrzydeł = wing).
 function house(k, m, { X, y, w, l, decks, dh, wing }) {
   for (let i = 0; i < decks; i++) {
     const wi = w * (i === 0 ? 1.12 : 1);
@@ -172,7 +173,7 @@ function house(k, m, { X, y, w, l, decks, dh, wing }) {
   k.box(dh * 2, dh * 0.14, dh * 0.25, m.white, 0, mt + dh * 1.5, bx + dh * 0.2);
   k.box(dh * 1.3, dh * 0.14, dh * 0.2, m.white, 0, mt + dh * 2.1, bx + dh * 0.2);
   for (const sg of [1, -1]) k.cyl(dh * 0.25, dh * 0.6, m.white, sg * w * 0.32, mt, bx - bl * 0.2, dh * 0.2);
-  return top;
+  return { y: top + dh * 0.65, z: -(bx + bl * 0.55 + 0.8), wing: wing / 2 + 0.8 };
 }
 
 function crane(k, m, x, y, X, h, reach, dir) {
@@ -184,7 +185,7 @@ function crane(k, m, x, y, X, h, reach, dir) {
 function dressTanker(g, d, s, hull) {
   const { L, B, fb } = d, k = kit(g), m = M(), u = B / 58;               // u = skala wyposażenia
   const Xh = -L / 2 + 0.092 * L, hl = 0.05 * L, dh = 3.1 * u;
-  house(k, m, { X: Xh, y: fb, w: B * 0.62, l: hl, decks: 5, dh, wing: B * 1.02 });
+  const eye = house(k, m, { X: Xh, y: fb, w: B * 0.62, l: hl, decks: 5, dh, wing: B * 1.02 });
   // szyb maszynowy, komin, łódź ratunkowa na rufie
   const Xf = Xh - hl / 2 - 6.5 * u;
   k.box(B * 0.36, dh * 2.4, 12 * u, m.white, 0, fb, Xf);
@@ -217,10 +218,10 @@ function dressTanker(g, d, s, hull) {
   const hx = -B * 0.27, hX = L * 0.2;
   k.cyl(11 * u, 0.5 * u, m.green, hx, fb + 0.6 * u, hX); k.cyl(8 * u, 0.55 * u, m.yellow, hx, fb + 0.62 * u, hX); k.cyl(7.2 * u, 0.6 * u, m.green, hx, fb + 0.64 * u, hX);
   k.box(0.9 * u, 0.7 * u, 6 * u, m.white, hx - 2 * u, fb + 0.64 * u, hX); k.box(0.9 * u, 0.7 * u, 6 * u, m.white, hx + 2 * u, fb + 0.64 * u, hX); k.box(4 * u, 0.7 * u, 0.9 * u, m.white, hx, fb + 0.64 * u, hX);
-  bowGear(k, m, d, hull, u);
+  return { eye, mast: bowGear(k, m, d, hull, u) };
 }
 
-// Dziób: maszt, windy kotwiczne, pachoły; rufa: windy cumownicze.
+// Dziób: maszt, windy kotwiczne; rufa: windy cumownicze. Zwraca miejsce światła masztowego.
 function bowGear(k, m, d, hull, u) {
   const { L, B, fb } = d, X = L * 0.445, y = hull.deckY(X);
   k.cyl(0.7 * u, 15 * u, m.white, 0, y, L * 0.43, 0.35 * u); k.box(5 * u, 0.4 * u, 0.6 * u, m.white, 0, y + 11 * u, L * 0.43);
@@ -228,6 +229,7 @@ function bowGear(k, m, d, hull, u) {
     k.box(4 * u, 2.4 * u, 3 * u, m.green, sg * hull.half(X) * 0.42, y, X); k.pipeT(1.4 * u, 5 * u, m.dark, sg * hull.half(X) * 0.42, y + 1.8 * u, X + 3 * u);
     k.pipeT(1.1 * u, 4 * u, m.dark, sg * B * 0.2, fb + 1.4 * u, -L * 0.485);
   }
+  return { y: y + 15.5 * u, z: -L * 0.43 };
 }
 
 // Kontenery: instancje jednego pudła z teksturą blachy falistej, kolory losowe, ale zawsze te same.
@@ -244,7 +246,7 @@ function dressContainer(g, d, s, hull) {
   const cw = 2.44, ch = 2.6, cl = 12.2, rows = Math.floor((B - 0.3) / (cw + 0.04)), pitch = cl + 2.2, base = fb + 1.8 * u;
   const tiers = Math.max(3, Math.round(B / 6.2)), Xh = -L / 2 + s.house * L, hl = Math.max(9, 0.052 * L);
   const decks = tiers + 2, dh = (tiers * ch + 1.8 * u + 1.5) / decks * 1.08;
-  house(k, m, { X: Xh, y: fb, w: B * 0.84, l: hl, decks, dh, wing: B * 1.01 });
+  const eye = house(k, m, { X: Xh, y: fb, w: B * 0.84, l: hl, decks, dh, wing: B * 1.01 });
   // komin za nadbudówką
   const Xf = Xh - hl / 2 - 4.2 * u, fh = decks * dh * 0.98;
   k.box(B * 0.42, fh * 0.72, 7.4 * u, m.white, 0, fb, Xf); k.box(B * 0.24, fh * 0.42, 6.4 * u, mat(s.hull), 0, fb + fh * 0.72, Xf);
@@ -275,18 +277,18 @@ function dressContainer(g, d, s, hull) {
   im.castShadow = im.receiveShadow = true; g.add(im);
   // falochron na dziobie
   const Xb = L * 0.415; k.box(hull.half(Xb) * 1.7, 3.4 * u, 0.6, mat(s.hull), 0, hull.deckY(Xb), Xb);
-  bowGear(k, m, d, hull, u * 0.8);
+  return { eye, mast: bowGear(k, m, d, hull, u * 0.8) };
 }
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-// Model statku z danych /api/ship. userData: wymiary do ustawienia kamery.
+// Model statku z danych /api/ship. userData: wymiary, punkt obserwacji z mostka (eye), światło masztowe (mast).
 export function buildShipModel(ship) {
   const s = modelSpec(ship), T = ship.draught, L = ship.loa || ship.lpp * 1.04;
   const d = { L, B: ship.b, T, fb: (s.depth || s.depthRatio * T) - T };
   const hull = buildHull(d, s), g = new THREE.Group();
   g.add(hull.group);
-  (s.type === 'container' ? dressContainer : dressTanker)(g, d, s, hull);
-  g.userData = { ...d, type: s.type };
+  const pts = (s.type === 'container' ? dressContainer : dressTanker)(g, d, s, hull);
+  g.userData = { ...d, type: s.type, ...pts };
   return g;
 }
 

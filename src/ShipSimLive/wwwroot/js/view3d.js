@@ -1,6 +1,6 @@
 // Widok 3D z mostka (Three.js): niebo, morze z falowaniem (tylko obraz), ląd z kafelków OSM
 // (płaski, z drzewami i zabudową rozstawionymi według klas terenu), pławy z OpenStreetMap,
-// własny statek z wymiarów z pliku statku, inne statki ze światłami nawigacyjnymi.
+// własny statek (model z shipmodels.js), inne statki ze światłami nawigacyjnymi.
 // Kołysanie statku zależy od wybranego stanu morza i nie wpływa na fizykę.
 
 import { T as TC } from './theme.js';
@@ -9,6 +9,7 @@ import { toLL, toNE, llToPx, pxToLL, D2R, R2D, hash2, wrap360, fx } from './geo.
 import { classTile, maskNE, CLS, MASK_Z, onTile } from './tiles.js';
 import { marks, onMarks } from './seamarks.js';
 import { traffic } from './traffic.js';
+import { buildShipModel, disposeModel } from './shipmodels.js';
 
 const TOD = {
   day:   { zen: 0x3f7fc4, hor: 0xc9dcea, sun: 0xfff4e0, sunI: 2.2, hemi: 1.2, elev: 38, deep: [0.05, 0.16, 0.22], lights: 0.0, sunDisc: 1 },
@@ -139,44 +140,20 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
 
   // ------------------------------------------------------------ własny statek
   buildOwnShip(ship) {
-    if (this.own) this.scene.remove(this.own);
-    const L = ship.lpp, Loa = ship.loa || L * 1.04, B = ship.b, T = ship.draught;
-    const fb = Math.max(3, 0.44 * T);                     // wolna burta (oszacowanie)
-    const g = new THREE.Group(); g.rotation.order = 'YXZ';
-    const hull = hullMesh(Loa, B, fb + 0.5, 0x1d1f22, 0x7a3426, 0.18);
-    hull.position.y = -0.5; g.add(hull);
-    const aftEnd = Loa / 2;                                // rufa: +z
-    // nadbudówka (rufa), mostek
-    const decks = 6, dh = 2.9, supH = decks * dh;
-    const supL = 0.075 * Loa, supZ = aftEnd - 0.04 * Loa - supL / 2;
-    const white = new THREE.MeshLambertMaterial({ color: 0xe9e9e4 });
-    const sup = new THREE.Mesh(new THREE.BoxGeometry(B * 0.72, supH, supL), white);
-    sup.position.set(0, fb + supH / 2, supZ); g.add(sup);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(B + 2, 2.8, 7), white);
-    const bridgeY = fb + supH + 1.4, bridgeZ = supZ - supL / 2 + 3.5;
-    bridge.position.set(0, bridgeY, bridgeZ); g.add(bridge);
-    const fun = new THREE.Mesh(new THREE.BoxGeometry(B * 0.25, 9, 8), new THREE.MeshLambertMaterial({ color: 0x23272d }));
-    fun.position.set(0, fb + supH + 4.5, supZ + supL / 2 - 3); g.add(fun);
-    // pokład: rurociągi, kładka, manifold, maszt dziobowy, nadbudówka dziobowa
-    const pipeM = new THREE.MeshLambertMaterial({ color: 0x6a7a64 });
-    for (const x of [-2.2, -1.1, 0, 1.1, 2.2]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, Loa * 0.72, 6), pipeM);
-      p.rotation.x = Math.PI / 2; p.position.set(x, fb + 0.9, -0.05 * Loa); g.add(p);
-    }
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, Loa * 0.72), new THREE.MeshLambertMaterial({ color: 0x8b8f86 }));
-    walk.position.set(0, fb + 2.6, -0.05 * Loa); g.add(walk);
-    const man = new THREE.Mesh(new THREE.BoxGeometry(B * 0.8, 1.6, 3), pipeM); man.position.set(0, fb + 1, 0); g.add(man);
-    const fc = new THREE.Mesh(new THREE.BoxGeometry(B * 0.6, 2.5, 0.08 * Loa), new THREE.MeshLambertMaterial({ color: 0x7a3426 }));
-    fc.position.set(0, fb + 1.25, -aftEnd + 0.08 * Loa); g.add(fc);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 14, 6), white); mast.position.set(0, fb + 9.5, -aftEnd + 0.11 * Loa); g.add(mast);
+    if (this.own) { this.scene.remove(this.own); disposeModel(this.own); }
+    const g = buildShipModel(ship), { L, B, eye, mast } = g.userData;
+    g.rotation.order = 'YXZ';
+    g.getObjectByName('piana').visible = false;            // biały pas nie reaguje na światło, w nocy by świecił
+    const dim = { day: 1, dusk: 0.45, night: 0.05 }[this.tod];
+    g.traverse(o => { if (o.isLine) o.material.color.multiplyScalar(dim); });   // reling też nie ma oświetlenia
     // światła nawigacyjne własne (widoczne z zewnątrz)
-    const mh = this.light(0xffffff, 7); mh.position.set(0, fb + 16.5, -aftEnd + 0.11 * Loa); g.add(mh);
-    const sp = this.light(0xff3030, 7); sp.position.set(-B / 2 - 1, bridgeY + 1, bridgeZ); g.add(sp);
-    const ss = this.light(0x30ff60, 7); ss.position.set(B / 2 + 1, bridgeY + 1, bridgeZ); g.add(ss);
+    const lamp = (c, x, y, z) => { const l = this.light(c, 7); l.position.set(x, y, z); g.add(l); };
+    lamp(0xffffff, 0, mast.y, mast.z);
+    lamp(0xff3030, -eye.wing, eye.y, eye.z + 1); lamp(0x30ff60, eye.wing, eye.y, eye.z + 1);
     this.scene.add(g);
-    this.own = g;
-    this.eye = { y: bridgeY + 0.5, z: bridgeZ - 3.0, wing: B / 2 + 0.8, fb, aftZ: aftEnd };
-    this.ownDims = { L: Loa, B };
+    this.own = g; this.eye = eye;
+    this.orbit.dist = Math.max(280, 1.8 * L);
+    this.ownDims = { L, B };
   }
 
   // ------------------------------------------------------------ ląd

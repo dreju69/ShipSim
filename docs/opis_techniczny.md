@@ -43,7 +43,7 @@ Interfejs potrzebuje internetu (tile.openstreetmap.org, tiles.openseamap.org, ov
 fizyka i przyrządy, ale mapa, ląd w 3D, echa lądu i pławy są puste. Biblioteka Three.js (licencja MIT) jest w `wwwroot/lib`.
 
 Kod interfejsu: `wwwroot/index.html`, `style.css`, `js/` – `main.js` (całość i sterowanie), `chart.js` (mapa),
-`radar.js`, `view3d.js`, `shippreview.js` i `shipmodels.js` (model 3D wybranego statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (Overpass),
+`radar.js`, `view3d.js`, `shipmodels.js` (modele 3D statków: ekran startowy i widok 3D), `shippreview.js` (podgląd statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (Overpass),
 `sim.js` (łączność z serwerem), `geo.js` (współrzędne). Punkt startu na mapie zna tylko interfejs – fizyka liczy
 w metrach od punktu (0, 0), tak jak wcześniej.
 
