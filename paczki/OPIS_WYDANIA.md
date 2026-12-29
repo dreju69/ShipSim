@@ -1,14 +1,11 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 1.1.1**
+**Zmiany w 1.1.2**
 
-- Jedenaście nowych statków: zbiornikowce Agath, Alvanith, Amaranth, Amazonith, Amethyst, Amonith, Amuleth, Apatyth (2004 i 2024), Aragonith i Azuryth, od 92 do 168 m długości.
-- Każdy ma model 6 stopni swobody i zanurzenie wybierane na ekranie startowym.
-- Każdy ma własny model 3D na ekranie startowym oraz własny widok z mostka i z zewnątrz.
-- Po zmianie statku zanurzenie ustawia się na wartość projektową nowego statku.
-- Program ma własną ikonę w systemach macOS i Windows.
-
-Wymiary statków są prawdziwe, ale część danych jest założona, a wyników nie porównano z próbami rzeczywistych statków. Szczegóły: `docs/statki_1.1.1.md` w repozytorium.
+- Poprawiony błąd: nagranie w toku przepadało bez komunikatu przy nowym starcie, zmianie statku i zamknięciu programu przez system. Teraz zapisuje się samo.
+- Wyjście z mostka przyciskiem „Zakończ” kończy i zapisuje nagranie, więc od razu jest na stronie „Analiza nagrań”.
+- W czasie nagrywania przycisk REC zmienia się w „Zapisz”, a komunikat o zapisie nie chowa się już pod radarem.
+- Nagrania zapisują się w folderze `nagrania` obok programu. Gdy nie wolno tam pisać, trafiają jak dotąd do `ShipSim/nagrania` w folderze użytkownika. Program pokazuje, gdzie zapisuje, a lista obejmuje oba miejsca.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 
@@ -25,6 +22,6 @@ Wymiary statków są prawdziwe, ale część danych jest założona, a wyników 
 - **Windows:** kliknij „Więcej informacji”, potem „Uruchom mimo to”.
 - **macOS:** zamknij ostrzeżenie, otwórz Ustawienia systemowe > Prywatność i ochrona, przewiń do części „Ochrona” i kliknij „Otwórz mimo to”.
 
-Dokładniejsza instrukcja jest w pliku `CZYTAJ.txt` w paczce. Nagrania prób zapisują się w folderze `ShipSim/nagrania` w folderze użytkownika.
+Dokładniejsza instrukcja jest w pliku `CZYTAJ.txt` w paczce. Jeśli macOS zapyta o dostęp do folderu, w którym leży ShipSim (np. Biurko lub Pobrane), wybierz „Pozwól”: tam zapisują się nagrania.
 
 Program nie służy do nawigacji.

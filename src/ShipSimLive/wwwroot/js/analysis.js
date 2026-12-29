@@ -222,9 +222,16 @@ async function openRec(file) {
   requestAnimationFrame(() => { fit(); setCursor(0); });
 }
 
+let listKey = '';
 async function loadList() {
   const list = await (await fetch('/api/rec/list', { cache: 'no-store' })).json(), host = $('reclist');
-  host.innerHTML = list.length ? '' : '<div class="note">Brak nagrań.</div>';
+  let recording = false;
+  try { recording = (await (await fetch('/api/state', { cache: 'no-store' })).json()).recording; } catch (e) { /* lista jest ważniejsza */ }
+  const key = JSON.stringify([list, recording]);
+  if (key === listKey) return;                     // bez zmian: podmiana przycisków w trakcie kliknięcia gubi kliknięcie
+  listKey = key;
+  host.innerHTML = (recording ? '<div class="note">Trwa nagrywanie. Pojawi się tu po kliknięciu „Zapisz” na mostku.</div>' : '')
+    + (list.length || recording ? '' : '<div class="note">Brak nagrań. Nagrywanie włącza przycisk REC na mostku; ten sam przycisk kończy je i zapisuje.</div>');
   for (const r of list) {
     const b = document.createElement('button'); b.dataset.file = r.file;
     b.innerHTML = `<b>${r.name || '(bez nazwy)'}</b><br><span class="meta">${r.file} · ${r.sizeKb} kB</span>`;
@@ -237,6 +244,7 @@ function stopPlay() { if (playing) { clearInterval(playing); playing = null; } $
 
 function wire() {
   $('recRefresh').onclick = loadList;
+  window.addEventListener('focus', loadList);      // nagranie zrobione w innej karcie
   $('rslider').oninput = () => setCursor(+$('rslider').value);
   $('rplay').onclick = () => {
     if (playing) { stopPlay(); return; }

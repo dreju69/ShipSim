@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using ShipSim.Environment;
 using ShipSim.Ship;
@@ -17,7 +18,6 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
 string? packDir = Paczka.FindDataDir();          // null = "dotnet run" w folderze projektu
 string dataDir = packDir ?? Directory.GetCurrentDirectory();
-string recDir = packDir == null ? Path.Combine(dataDir, "nagrania") : Paczka.RecordingDir();
 string shipDir = Path.Combine(dataDir, "statki");
 if (packDir != null)
 {
@@ -28,7 +28,7 @@ if (packDir != null)
         return;
     }
 }
-if (args.Contains("--kontrola")) { SelfTest.RunAll(recDir, shipDir); return; }
+if (args.Contains("--kontrola")) { SelfTest.RunAll(packDir == null ? Path.Combine(dataDir, "nagrania") : Path.GetTempPath(), shipDir); return; }
 
 int port = Paczka.Port;
 if (packDir != null)
@@ -38,7 +38,8 @@ if (packDir != null)
     if (port == 0) { Paczka.Fail($"Porty {Paczka.Port}–{Paczka.Port + 9} są zajęte przez inne programy."); return; }
 }
 
-Directory.CreateDirectory(recDir);
+string autoSaved = "", autoSaveError = "";
+RecStore recs = packDir == null ? RecStore.Single(Path.Combine(dataDir, "nagrania")) : RecStore.ForPackage();
 SimWorld.Init(shipDir);
 
 // ---------------------------------------------------------------- pętla czasu
@@ -76,16 +77,19 @@ app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers["Cache-Control"] = "no-store" });
 
 // Czy program działa z paczki (wtedy interfejs pokazuje przycisk „Zakończ program”) i gdzie są nagrania.
-app.MapGet("/api/app", () => new { name = "ShipSim", packaged = packDir != null, recDir });
+app.MapGet("/api/app", () => new { name = "ShipSim", packaged = packDir != null, recDir = recs.Dir, recNote = recs.Note, recPending = recs.Pending });
 
 // Zakończenie programu z przeglądarki – na macOS program nie ma własnego okna. Nagranie w toku jest zapisywane.
 // Parametr w JSON jest celowy: obca strona www nie wyśle takiego żądania bez zgody serwera (CORS).
 app.MapPost("/api/quit", (QuitIn q) =>
 {
     if (packDir == null || q.Quit != true) return Results.BadRequest();
-    string file = StopRecording();
+    string file = "";
+    try { file = StopRecording(); }
+    catch (Exception ex) when (q.Force != true) { return SaveFailed(ex); }
+    catch (Exception) { lock (SimWorld.Lock) SimWorld.Recording = false; }     // użytkownik zgodził się zakończyć bez zapisu
     _ = Task.Run(async () => { await Task.Delay(300); app.Lifetime.StopApplication(); });
-    return Results.Ok(new { file });
+    return Results.Ok(new { file, recDir = recs.Dir });
 });
 
 app.MapGet("/api/ship", () =>
@@ -132,7 +136,7 @@ app.MapGet("/api/ships", () =>
     return list;
 });
 
-// Zmiana statku: symulacja wraca do stanu początkowego, nagranie w toku jest odrzucane.
+// Zmiana statku: symulacja wraca do stanu początkowego, nagranie w toku jest najpierw zapisywane.
 app.MapPost("/api/ship/select", (ShipSelectIn r) =>
 {
     if (r.File == null || !Regex.IsMatch(r.File, @"^[A-Za-z0-9_\-]+\.json$")) return Results.BadRequest(new { error = "Niepoprawna nazwa pliku." });
@@ -140,8 +144,8 @@ app.MapPost("/api/ship/select", (ShipSelectIn r) =>
     {
         try { SimWorld.LoadShip(r.File, r.Draught is double d && double.IsFinite(d) ? d : 0.0); }
         catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+        return Results.Ok(TakeAutoSaved());
     }
-    return Results.Ok();
 });
 
 // Nastawy mostka. Pola pominięte (null) pozostają bez zmian.
@@ -209,8 +213,8 @@ app.MapPost("/api/reset", (ResetIn r) =>
     {
         SimWorld.Env = SimWorld.PendingEnv;
         SimWorld.Reset(r.SpeedKn, r.HeadingDeg * Deg);
+        return Results.Ok(TakeAutoSaved());
     }
-    return Results.Ok();
 });
 
 // ---------------------------------------------------------------- nagrania
@@ -220,32 +224,48 @@ app.MapPost("/api/rec/start", (RecIn r) =>
     {
         SimWorld.RecName = string.IsNullOrWhiteSpace(r.Name) ? "proba" : r.Name.Trim();
         SimWorld.Rec = new List<TrialRow>();
+        SimWorld.RecLat = SimWorld.GeoLat; SimWorld.RecLon = SimWorld.GeoLon;
         SimWorld.Recording = true;
     }
     return Results.Ok();
 });
 
-app.MapPost("/api/rec/stop", () => Results.Ok(new { file = StopRecording() }));
+app.MapPost("/api/rec/stop", () =>
+{
+    try { return Results.Ok(new { file = StopRecording(), recDir = recs.Dir }); }
+    catch (Exception ex) { return SaveFailed(ex); }
+});
+
+static IResult SaveFailed(Exception ex) => Results.Json(new { error = "Nie udało się zapisać nagrania: " + ex.Message }, statusCode: 500);
 
 // Zapis nagrania w toku. Zwraca nazwę pliku albo "", gdy nie było czego zapisać.
+// Gdy zapis się nie uda, rzuca wyjątek, a nagrywanie trwa dalej – można spróbować ponownie.
 string StopRecording()
 {
     lock (SimWorld.Lock)
     {
         if (!SimWorld.Recording) return "";
-        SimWorld.Recording = false;
-        if (SimWorld.Rec.Count < 2) return "";
+        if (SimWorld.Rec.Count < 2) { SimWorld.Recording = false; return ""; }
         string safe = Regex.Replace(SimWorld.RecName, "[^A-Za-z0-9_-]+", "_");
-        string file = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + safe + ".csv";
-        TrialFile.Save(Path.Combine(recDir, file), SimWorld.RecName, SimWorld.Rec, SimWorld.ShipFileName, SimWorld.P);
+        string file = recs.Save(DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + safe, path =>
+            TrialFile.Save(path, SimWorld.RecName, SimWorld.Rec, SimWorld.ShipFileName, SimWorld.P, SimWorld.RecLat, SimWorld.RecLon));
+        SimWorld.Recording = false; SimWorld.Rec = new List<TrialRow>();
         return file;
     }
+}
+
+// Nowy start i zmiana statku kasują przebieg, więc nagranie w toku zapisuje się samo; wynik trafia do odpowiedzi.
+object TakeAutoSaved()
+{
+    object r = new { saved = autoSaved, saveError = autoSaveError };
+    autoSaved = autoSaveError = "";
+    return r;
 }
 
 app.MapGet("/api/rec/list", () =>
 {
     List<RecInfo> list = new List<RecInfo>();
-    foreach (string path in Directory.GetFiles(recDir, "*.csv").OrderByDescending(f => f))
+    foreach (string path in recs.List())
     {
         string name = "";
         foreach (string line in File.ReadLines(path).Take(3))
@@ -258,8 +278,8 @@ app.MapGet("/api/rec/list", () =>
 app.MapGet("/api/rec/get", (string file) =>
 {
     if (!Regex.IsMatch(file, @"^[A-Za-z0-9_\-]+\.csv$")) return Results.BadRequest();
-    string path = Path.Combine(recDir, file);
-    if (!File.Exists(path)) return Results.NotFound();
+    string? path = recs.Find(file);
+    if (path == null) return Results.NotFound();
 
     List<TrialRow> rows = TrialFile.Load(path, out TrialMeta meta);
     string name = meta.Name;
@@ -321,10 +341,17 @@ if (packDir == null) Console.WriteLine($"ShipSimLive: {url}   (Ctrl+C kończy)")
 else
 {
     Console.WriteLine($"ShipSim działa pod adresem {url}");
-    Console.WriteLine($"Nagrania: {recDir}");
     Console.WriteLine("Aby zakończyć, zamknij to okno albo kliknij w przeglądarce „Zakończ program”.");
     app.Lifetime.ApplicationStarted.Register(() => Paczka.OpenBrowser(url));
 }
+// Nagranie w toku zapisuje się także przy zakończeniu programu przez system (wylogowanie, zamknięcie czarnego okna w Windows).
+void SaveOnExit() { try { StopRecording(); } catch (Exception ex) { Console.WriteLine("Nie udało się zapisać nagrania: " + ex.Message); } }
+SimWorld.BeforeReset = () =>
+{
+    try { autoSaved = StopRecording(); } catch (Exception ex) { autoSaveError = "Nie udało się zapisać poprzedniego nagrania: " + ex.Message; }
+};
+app.Lifetime.ApplicationStopping.Register(SaveOnExit);
+using PosixSignalRegistration hup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, c => { c.Cancel = true; SaveOnExit(); app.Lifetime.StopApplication(); });
 app.Run();
 
 // ---------------------------------------------------------------- dane wymieniane z interfejsem
@@ -342,7 +369,7 @@ record OrdersIn(int? Mode, double? RudderDeg, double? HeadingDeg, double? ApLimi
 record EnvIn(double? WindKn, double? WindDirDeg, double? CurrentKn, double? CurrentDirDeg, double? DepthM);
 record SimIn(bool? Running, double? TimeScale);
 record ResetIn(double SpeedKn, double HeadingDeg);
-record QuitIn(bool? Quit);
+record QuitIn(bool? Quit, bool? Force);
 record RecIn(string? Name);
 record ShipSelectIn(string? File, double? Draught);
 record GeoIn(double? Lat, double? Lon);

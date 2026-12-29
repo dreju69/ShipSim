@@ -13,5 +13,10 @@
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <!-- Program działa w tle, interfejs jest w przeglądarce: bez ikony w Docku. -->
   <key>LSUIElement</key><true/>
+  <!-- Treść pytania o zgodę, gdy program leży w folderze chronionym przez macOS. -->
+  <key>NSDesktopFolderUsageDescription</key><string>ShipSim zapisuje nagrania prób w folderze „nagrania” obok programu.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>ShipSim zapisuje nagrania prób w folderze „nagrania” obok programu.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>ShipSim zapisuje nagrania prób w folderze „nagrania” obok programu.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>ShipSim zapisuje nagrania prób w folderze „nagrania” obok programu.</string>
 </dict>
 </plist>

@@ -12,8 +12,13 @@ URUCHOMIENIE
 ZAKOŃCZENIE: zamknij czarne okno albo kliknij „Zakończ program” na ekranie startowym.
 
 Nie trzeba instalować .NET. Mapa wymaga internetu.
-Nagrania prób zapisują się w folderze ShipSim\nagrania w Twoim folderze użytkownika.
-Usunięcie programu: skasuj rozpakowany folder (i folder ShipSim z nagraniami).
+
+NAGRANIA
+Przycisk REC na mostku włącza nagrywanie, a „Zapisz” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
+zmiana statku i „Zakończ program” też zapisują nagranie. Odtwarza się je na stronie „Analiza nagrań”.
+Pliki trafiają do folderu „nagrania” obok ShipSim.exe. Gdy nie wolno tam pisać (np. w Program Files),
+trafiają do ShipSim\nagrania w Twoim folderze użytkownika. Dokładne miejsce pokazuje strona „Analiza nagrań”.
+Usunięcie programu lub starej wersji: najpierw przenieś w inne miejsce folder „nagrania”, jeśli chcesz go zachować.
 
 Program nie służy do nawigacji.
 Kod źródłowy: https://github.com/dreju69/ShipSim

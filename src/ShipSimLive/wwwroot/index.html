@@ -81,6 +81,7 @@
   <footer class="setup-foot">
     <span class="chip" id="fShip"></span><span class="chip" id="fStart"></span><span class="chip" id="fWind"></span><span class="chip" id="fTod"></span>
     <span class="sp"></span>
+    <span class="note" id="lastRec"></span>
     <span class="note" id="srvNote"></span>
     <button class="btn" id="resumeBtn" style="display:none">↩ Wróć do trwającej symulacji</button>
     <button class="btn primary" id="startBtn">Rozpocznij symulację</button>
@@ -122,7 +123,7 @@
       <span class="clock" id="clock">00:00:00</span>
       <button id="runBtn" title="Pauza / start (spacja)">❚❚</button>
       <select id="scaleSel" title="Tempo"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>30</option><option>60</option></select>
-      <button id="recBtn" title="Nagrywanie próby"><span class="recdot"></span> REC<span id="recT"></span></button>
+      <button id="recBtn" title="Nagrywanie próby"><span class="recdot"></span> <span id="recLbl">REC</span><span id="recT"></span></button>
       <button id="endBtn">Zakończ</button>
     </div>
     <div class="shipline" id="shipLine"></div>
@@ -198,7 +199,8 @@
     <details class="panel">
       <summary><h3>NAGRYWANIE</h3></summary>
       <div class="envrow"><span>Nazwa</span><input type="text" id="recName" value="proba" style="flex:1"></div>
-      <p class="note" id="recInfo">Nagranie zapisuje się do folderu <span class="recDir">„nagrania”</span>; analiza: <a href="analiza.html" target="_blank">Analiza nagrań</a>.</p>
+      <p class="note" id="recInfo">REC włącza nagrywanie, „Zapisz” je kończy. Wyniki: <a href="analiza.html" target="_blank">Analiza nagrań</a>.</p>
+      <p class="note">Folder nagrań: <span class="recDir">„nagrania”</span>. <span class="recNote"></span></p>
     </details>
     <p class="note keys">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1°, spacja pauza, 1/2/3 widok, R radar, B lornetka</p>
   </aside>

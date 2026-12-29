@@ -17,8 +17,15 @@ własnego okna ani ikony w Docku, a samo zamknięcie karty go nie kończy. Jeśl
 kliknij dwukrotnie ShipSim jeszcze raz – otworzy się ponownie.
 
 Nie trzeba instalować .NET. Mapa wymaga internetu.
-Nagrania prób zapisują się w folderze ShipSim/nagrania w Twoim folderze domowym.
-Usunięcie programu: przenieś do Kosza ShipSim (i folder ShipSim z nagraniami).
+
+NAGRANIA
+Przycisk REC na mostku włącza nagrywanie, a „Zapisz” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
+zmiana statku i „Zakończ program” też zapisują nagranie. Odtwarza się je na stronie „Analiza nagrań”.
+Pliki trafiają do folderu „nagrania” obok ShipSim. Jeśli ShipSim leży na Biurku, w Dokumentach lub Pobranych,
+macOS zapyta o zgodę na dostęp do tego folderu – wybierz „Pozwól”. Gdy zgody nie ma, folder jest tylko do odczytu
+albo program leży w folderze Aplikacje, nagrania trafiają do ShipSim/nagrania w Twoim folderze domowym.
+Dokładne miejsce pokazuje strona „Analiza nagrań”.
+Usunięcie programu lub starej wersji: najpierw przenieś w inne miejsce folder „nagrania”, jeśli chcesz go zachować.
 
 Program nie służy do nawigacji.
 Kod źródłowy: https://github.com/dreju69/ShipSim

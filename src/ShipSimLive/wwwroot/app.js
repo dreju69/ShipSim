@@ -192,10 +192,11 @@ function wireBridge() {
   $('btnRec').onclick = async () => {
     if (!st.recording) { await post('/api/rec/start', { name: $('recName').value }); return; }
     const r = await (await post('/api/rec/stop')).json();
-    $('recInfo').textContent = r.file ? 'zapisano: ' + r.file : 'nagranie puste – nie zapisano';
+    $('recInfo').textContent = r.error ? r.error : r.file ? 'zapisano: ' + r.file : 'nagranie puste – nie zapisano';
     loadList();
   };
-  $('btnReset').onclick = async () => { await post('/api/reset', { speedKn: +$('rstSpd').value, headingDeg: +$('rstHdg').value }); inputsFilled = false; $('recInfo').textContent = ''; };
+  $('btnReset').onclick = async () => { const r = await (await post('/api/reset', { speedKn: +$('rstSpd').value, headingDeg: +$('rstHdg').value })).json(); inputsFilled = false;
+    $('recInfo').textContent = r.saveError || (r.saved ? 'zapisano: ' + r.saved : ''); };
 }
 
 // ====================================================================== ANALIZA NAGRAŃ

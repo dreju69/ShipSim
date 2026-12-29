@@ -15,7 +15,8 @@ bridge (ENC-style chart, ARPA radar, 3D view, instruments). The interface and do
 Na stronie [Releases](https://github.com/dreju69/ShipSim/releases/latest) są paczki dla Windows (64 bity) i macOS
 (Apple Silicon oraz Intel). Nie trzeba instalować .NET: wystarczy rozpakować plik ZIP i uruchomić ShipSim.
 Paczki nie mają płatnego podpisu cyfrowego, więc system ostrzega przy pierwszym uruchomieniu – co wtedy zrobić,
-opisuje plik `CZYTAJ.txt` w paczce. Nagrania trafiają do folderu `ShipSim/nagrania` w folderze użytkownika.
+opisuje plik `CZYTAJ.txt` w paczce. Nagrania trafiają do folderu `nagrania` obok programu,
+a gdy nie wolno tam pisać – do `ShipSim/nagrania` w folderze użytkownika.
 
 ## Uruchomienie z kodu źródłowego
 

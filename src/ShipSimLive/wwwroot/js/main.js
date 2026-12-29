@@ -63,6 +63,7 @@ async function initSetup() {
   async function selectShip() {
     const r = await post('/api/ship/select', { file: cfg.ship, draught: cfg.draught || null });
     if (!r.ok) { alert((await r.json()).error); return; }
+    showAutoSaved(await r.json());
     await loadShip(); runInfo = null; localStorage.removeItem('shipsim.run'); refreshSetup();
   }
   // miejsca
@@ -149,22 +150,43 @@ function refreshSetup() {
 
 async function startRun() {
   $('startBtn').disabled = true;
+  let auto = {};
   try {
     const cur = await (await fetch('/api/ship', { cache: 'no-store' })).json();
-    if (cur.file !== cfg.ship || (cur.draughtMax > 0 && cfg.draught > 0 && Math.abs(cur.draught - cfg.draught) > 1e-6)) { const r = await post('/api/ship/select', { file: cfg.ship, draught: cfg.draught || null }); if (!r.ok) throw new Error((await r.json()).error); }
+    if (cur.file !== cfg.ship || (cur.draughtMax > 0 && cfg.draught > 0 && Math.abs(cur.draught - cfg.draught) > 1e-6)) { const r = await post('/api/ship/select', { file: cfg.ship, draught: cfg.draught || null }); const j = await r.json(); if (!r.ok) throw new Error(j.error); auto = j; }
     await loadShip();
     await env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth });
     const spd = Math.min(cfg.spd, sim.ship.maxSpeedKn);
     await post('/api/geo', { lat: cfg.lat, lon: cfg.lon });
-    await post('/api/reset', { speedKn: spd, headingDeg: cfg.hdg });
+    const rs = await (await post('/api/reset', { speedKn: spd, headingDeg: cfg.hdg })).json();
+    if (rs.saved || rs.saveError) auto = rs;
     await orders({ mode: 0, rudderDeg: 0, speedKn: spd });
     await run({ running: true, timeScale: 1 });
     runInfo = { lat0: cfg.lat, lon0: cfg.lon, seed: Math.floor(Math.random() * 1e6), trN: cfg.trN, at: Date.now() };
     localStorage.setItem('shipsim.run', JSON.stringify(runInfo));
     trail = []; trailT = -1;
     enterSim(true);
+    showAutoSaved(auto);
   } catch (e) { alert('Nie udało się uruchomić symulacji: ' + e.message); }
   $('startBtn').disabled = false;
+}
+
+const recLink = file => `<a href="analiza.html?plik=${encodeURIComponent(file)}" target="_blank">otwórz w analizie</a>`;
+// Nagranie w toku program zapisuje sam przy nowym starcie i zmianie statku.
+function showAutoSaved(r) {
+  if (r.saveError) { $('lastRec').textContent = r.saveError; notify(r.saveError, 15000); }
+  else if (r.saved) savedInfo(r.saved, 'Poprzednie nagranie zapisano');
+}
+function savedInfo(file, text) {
+  const html = `${text}: ${file} · ${recLink(file)}`;
+  $('lastRec').innerHTML = html; $('recInfo').innerHTML = html; notify(html, 10000);
+}
+// Kończy nagrywanie. Zwraca nazwę pliku albo ''; błąd zapisu rzuca z opisem z programu.
+async function stopRec() {
+  const res = await post('/api/rec/stop');
+  const r = await res.json();
+  if (!res.ok) throw new Error(r.error || 'HTTP ' + res.status);
+  return r.file;
 }
 
 async function resumeRun() {
@@ -218,7 +240,14 @@ function initSim() {
   // czas
   $('runBtn').onclick = () => run({ running: !sim.st.running });
   $('scaleSel').onchange = () => run({ timeScale: +$('scaleSel').value });
-  $('endBtn').onclick = async () => { await run({ running: false }); mode = 'setup'; document.body.className = 'mode-setup'; refreshSetup(); };
+  $('endBtn').onclick = async () => {
+    await run({ running: false });
+    if (sim.st?.recording) {                          // wyjście z mostka kończy nagranie, żeby od razu było na liście
+      try { const f = await stopRec(); if (f) savedInfo(f, 'Zapisano nagranie'); }
+      catch (e) { notify(e.message + '. Nagranie nadal trwa.', 10000); return; }
+    }
+    mode = 'setup'; document.body.className = 'mode-setup'; refreshSetup();
+  };
   $('recBtn').onclick = async () => {
     try {
       if (!sim.st.recording) {
@@ -228,14 +257,11 @@ function initSim() {
         $('recInfo').textContent = msg; notify(msg, 4000);
         return;
       }
-      const res = await post('/api/rec/stop');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const r = await res.json();
-      const html = r.file ? `Zapisano nagranie ${r.file} · <a href="analiza.html?plik=${encodeURIComponent(r.file)}" target="_blank">otwórz w analizie</a>`
-                          : 'Nagranie puste (symulacja nie szła) – nic nie zapisano.';
-      $('recInfo').innerHTML = html; notify(html, 8000);
+      const file = await stopRec();
+      if (file) savedInfo(file, 'Zapisano nagranie');
+      else { const msg = 'Nagranie puste (symulacja nie szła) – nic nie zapisano.'; $('recInfo').textContent = msg; notify(msg, 8000); }
     } catch (e) {
-      notify('Nagrywanie nie działa: brak odpowiedzi programu ShipSimLive (' + e.message + '). Sprawdź, czy serwer działa.', 8000);
+      notify(e instanceof TypeError ? 'Nagrywanie nie działa: brak odpowiedzi programu ShipSim. Sprawdź, czy program jest uruchomiony.' : e.message, 10000);
     }
   };
 
@@ -316,7 +342,8 @@ function onStateUpdate(st) {
   setLabel($('runBtn'), st.running ? '❚❚' : '▶');
   if (document.activeElement !== $('scaleSel')) $('scaleSel').value = String(st.timeScale);
   $('recBtn').classList.toggle('on', st.recording);
-  setLabel($('recT'), st.recording ? ' ' + hms(st.recRows * 0.5) : '');
+  setLabel($('recLbl'), st.recording ? 'Zapisz' : 'REC');
+  setLabel($('recT'), st.recording ? hms(st.recRows * 0.5).replace(/^00:/, '') : '');
   $('recBtn').title = st.recording ? 'Nagrywanie trwa – kliknij, aby zakończyć i zapisać' : 'Nagrywanie próby';
   $('shipLine').textContent = `▸ ${s.name} · LOA ${fx(s.loa, 0)} m · T ${fx(s.draught, 1)} m · ${st.depthM > 0 ? 'h ' + fx(st.depthM, 1) + ' m' : 'woda głęboka'} · wiatr ${st.windKn > 0.2 ? String(Math.round(st.windDir)).padStart(3, '0') + '° ' + fx(st.windKn, 0) + ' w' : 'cisza'} · prąd ${st.currentKn > 0.05 ? fx(st.currentKn, 1) + ' w' : 'brak'}`;
   $('lLong').textContent = fx(st.uKn, 1);

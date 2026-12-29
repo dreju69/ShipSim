@@ -50,7 +50,7 @@ w metrach od punktu (0, 0), tak jak wcześniej.
 ## Statki
 
 Dane statku są w plikach `statki/*.json`; wybiera się je z listy w nagłówku interfejsu.
-Zmiana statku ustawia symulację od nowa i odrzuca nagranie w toku.
+Zmiana statku ustawia symulację od nowa; nagranie w toku jest przedtem zapisywane.
 
 | Plik | Statek | Stan danych |
 |---|---|---|
@@ -139,6 +139,10 @@ wiatr i prąd co 0,5 s. Pierwsze 19 kolumn (SI, pełna precyzja) wyznacza przebi
 (statki 6 DOF: format 4, dodatkowo zanurzenie w nagłówku i 6 kolumn na końcu wiersza)
 dalsze kolumny powtarzają najważniejsze wielkości w stopniach i węzłach – do arkusza.
 
+Folder wybiera `Recording/RecStore.cs`: w paczce `nagrania` obok programu (na macOS obok oryginalnego ShipSim.app, także gdy system
+uruchamia go z tymczasowej kopii), a gdy zapis tam się nie uda lub program leży w folderze Aplikacje – `ShipSim/nagrania` w folderze
+domowym. Lista obejmuje oba miejsca. Nowy start, zmiana statku, wyjście z mostka i zamknięcie programu zapisują nagranie w toku.
+
 Strona `analiza.html`: tor na mapie ENC (te same kafelki i barwy co na mostku, sylwetki statku co 30 s – 5 min,
 wektor COG, przyrządy w chwili kursora), suwak czasu i odtwarzanie (spacja, strzałki), wykresy ze wspólnym kursorem
 (z głębokością, jeśli była ustawiona) oraz wskaźniki próby. Nowy interfejs zapisuje przy starcie położenie geograficzne
@@ -159,6 +163,7 @@ bo wyporność KVLCC2 została poprawiona z 312 600 na opublikowane 312 622 m³)
     Sim/SimWorld.cs           cały stan symulacji i krok
     Sim/Autopilot.cs, Engine.cs, Orders.cs
     Recording/TrialFile.cs    zapis, odczyt, ponowne przeliczenie
+    Recording/RecStore.cs     folder nagrań: obok programu albo zapasowy
     Recording/TrialAnalysis.cs wskaźniki próby
     SelfTest.cs, SelfTest6.cs  kontrole K0–K8, S1–S4, T oraz C1–C7 (6 DOF)
     wwwroot/index.html, js/    interfejs ShipSim 2027 (mapa, radar, 3D, przyrządy)

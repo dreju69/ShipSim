@@ -39,6 +39,8 @@ public static class SimWorld
     public static bool Recording;
     public static string RecName = "";
     public static List<TrialRow> Rec = new List<TrialRow>();
+    public static double RecLat = double.NaN, RecLon = double.NaN;   // położenie (0, 0) z chwili włączenia nagrywania
+    public static Action? BeforeReset;                               // zapis nagrania w toku, zanim Reset je skasuje
 
     public const string DefaultShip = "kvlcc2.json";
 
@@ -54,6 +56,7 @@ public static class SimWorld
     public static void LoadShip(string fileName, double draught = 0.0)
     {
         ShipParams p = ShipFile.Load(Path.Combine(ShipDir, fileName), draught);
+        if (Recording) BeforeReset?.Invoke();        // jeszcze z danymi dotychczasowego statku
         P = p;
         ShipFileName = fileName;
         Engine.BuildTable(P);
@@ -63,6 +66,7 @@ public static class SimWorld
     // Stan początkowy: ruch ustalony z zadaną prędkością i kursem, ster 0, nagrywanie wyłączone.
     public static void Reset(double speedKn, double headingRad)
     {
+        if (Recording) BeforeReset?.Invoke();
         speedKn = Math.Clamp(speedKn, 0.0, Engine.ServiceSpeedKn);
         S = new State { U = speedKn * Engine.KnToMs, Psi = headingRad };
         C = new Controls { Delta = 0.0, N = Engine.RpsForSpeed(speedKn) };

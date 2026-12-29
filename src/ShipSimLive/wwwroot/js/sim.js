@@ -7,23 +7,43 @@ import { KN, D2R, wrap360 } from './geo.js';
 export async function initApp() {
   try {
     const a = await (await fetch('/api/app', { cache: 'no-store' })).json();
+    showRecDir(a);
     if (!a.packaged) return;
-    document.querySelectorAll('.recDir').forEach(el => { el.textContent = a.recDir; });
     const btn = document.getElementById('quitBtn');
     if (!btn) return;
     btn.hidden = false;
     btn.onclick = async () => {
       btn.disabled = true;
+      let saved;
       try {
-        const res = await post('/api/quit', { quit: true });
+        let res = await post('/api/quit', { quit: true });
+        if (res.status === 500) {
+          const err = (await res.json()).error;
+          if (!confirm(err + '\n\nZakończyć program mimo to? Nagranie w toku przepadnie.')) { btn.disabled = false; return; }
+          res = await post('/api/quit', { quit: true, force: true });
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        saved = await res.json();
       } catch (e) { btn.disabled = false; return; }
       const end = document.createElement('div');
       end.className = 'app-ended';
-      end.textContent = 'Program ShipSim został zakończony. Możesz zamknąć tę kartę.';
+      end.textContent = 'Program ShipSim został zakończony. Możesz zamknąć tę kartę.'
+        + (saved.file ? ` Nagranie zapisano: ${saved.recDir} → ${saved.file}` : '');
       document.body.append(end);
     };
   } catch (e) { /* starszy serwer bez /api/app */ }
+}
+
+// Folder nagrań i ewentualne wyjaśnienie, dlaczego nie jest to folder programu.
+// Dopóki system czeka na zgodę użytkownika na zapis obok programu, stan sprawdza się ponownie.
+function showRecDir(a) {
+  document.querySelectorAll('.recDir').forEach(el => { el.textContent = a.recDir; });
+  document.querySelectorAll('.recNote').forEach(el => {
+    el.textContent = a.recPending ? 'Czekam na zgodę systemu na zapis w folderze programu. Jeśli jej nie będzie, nagrania trafią do folderu podanego wyżej.' : a.recNote;
+  });
+  if (a.recPending) setTimeout(async () => {
+    try { showRecDir(await (await fetch('/api/app', { cache: 'no-store' })).json()); } catch (e) { /* program zakończony */ }
+  }, 1500);
 }
 
 export const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });

@@ -31,7 +31,8 @@ public static class TrialFile
                           "kurs_st;kdd_st;v_dno_w;v_woda_w;ster_st;rot_st_min;obr_min;glebokosc_m";
     const string Header6 = ";z_m;przechyl_rad;przeglebienie_rad;w_ms;p_rads;q_rads";
 
-    public static void Save(string path, string name, List<TrialRow> rows, string shipFile, in ShipParams p)
+    public static void Save(string path, string name, List<TrialRow> rows, string shipFile, in ShipParams p,
+                            double lat0 = double.NaN, double lon0 = double.NaN)
     {
         CultureInfo ci = CultureInfo.InvariantCulture;
         StringBuilder sb = new StringBuilder();
@@ -41,8 +42,8 @@ public static class TrialFile
         sb.AppendLine("# plik_statku: " + shipFile);
         sb.AppendLine("# wymiary_m: Lpp=" + p.Lpp.ToString(ci) + "; Loa=" + p.Loa.ToString(ci) + "; B=" + p.B.ToString(ci));
         if (p.Form != null) sb.AppendLine("# zanurzenie_m: " + p.D.ToString("R", ci));
-        if (!double.IsNaN(SimWorld.GeoLat) && !double.IsNaN(SimWorld.GeoLon))
-            sb.AppendLine("# poczatek_geo: lat=" + SimWorld.GeoLat.ToString("R", ci) + "; lon=" + SimWorld.GeoLon.ToString("R", ci));
+        if (!double.IsNaN(lat0) && !double.IsNaN(lon0))
+            sb.AppendLine("# poczatek_geo: lat=" + lat0.ToString("R", ci) + "; lon=" + lon0.ToString("R", ci));
         sb.AppendLine("# zapisano: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", ci));
         sb.AppendLine("# krok_calkowania_s: " + SimWorld.Dt.ToString(ci) + "; wiersz co krokow: " + SimWorld.RecordEvery);
         sb.AppendLine("# x0 na polnoc, y0 na wschod; u, vm = predkosci po wodzie; wiatr_z = skad wieje; prad_do = dokad plynie; glebokosc 0 = woda gleboka");

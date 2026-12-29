@@ -23,11 +23,6 @@ public static class Paczka
     public static bool HasData(string dir) =>
         Directory.Exists(Path.Combine(dir, "wwwroot")) && Directory.Exists(Path.Combine(dir, "statki"));
 
-    // Nagrania w folderze domowym: obok programu zapis bywa zablokowany
-    // (macOS uruchamia pobraną aplikację z folderu tylko do odczytu, Windows chroni Program Files).
-    public static string RecordingDir() => Path.Combine(
-        System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), "ShipSim", "nagrania");
-
     // Szuka działającego ShipSim albo wolnego portu.
     // Zwraca port; running = true, gdy ShipSim już na nim działa. Port 0 = wszystkie zajęte.
     public static int FindPort(out bool running)
