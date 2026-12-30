@@ -13,8 +13,10 @@ import { T as TC, alpha } from './theme.js';
 
 const RANGES = [0.25, 0.5, 0.75, 1.5, 3, 6, 12, 24];
 const RINGS = [0.05, 0.1, 0.25, 0.25, 0.5, 1, 2, 4];
-const SPOKES = 1024, BINS = 256, ROT_S = 2.5, TAU = 3.2;
-const PX = 512;                 // rozdzielczość obrazu echa (kwadrat)
+const SPOKES = 1024, ROT_S = 2.5, TAU = 3.2;
+// Rozdzielczość obrazu echa (kwadrat px × px) i liczba komórek odległości zależą od wielkości ekranu radaru.
+const resFor = size => size <= 520 ? [512, 256] : size <= 800 ? [800, 512] : [1024, 512];
+const MIN_EXT = 256;            // najmniejsze echo celu: 1/256 zakresu
 
 export class Radar {
   constructor(root, getOwn) {
@@ -25,10 +27,11 @@ export class Radar {
     this.ebl = [{ on: false, b: 30 }, { on: false, b: 300 }]; this.vrm = [{ on: false, r: 0.5 }, { on: false, r: 1 }];
     this.sel = null;              // 'e0','e1','v0','v1' – element sterowany myszą
     this.arpa = []; this.nextId = 1;
-    this.buf = new Uint8Array(SPOKES * BINS); this.stamp = new Float32Array(SPOKES).fill(-1e9);
+    this.stamp = new Float32Array(SPOKES).fill(-1e9);
+    this.ui = 1;                  // powiększenie opisów i symboli
     this.ant = 0; this.lastT = performance.now() / 1000;
     this.#build();
-    this.#lut();
+    this.#resolution(512, 256);
     this.pal = new Uint32Array(256);
     this.#palette();
     addEventListener('shipsim-theme', () => this.#palette());
@@ -50,9 +53,11 @@ export class Radar {
   #build() {
     this.root.innerHTML = `
       <div class="rad-head drag"><span>RADAR</span> <b class="rad-rng"></b> <span class="rad-mode"></span><span class="sp"></span>
+        <button class="mini" data-win="toggle">⧉ Osobne okno</button><button class="mini only-win" data-win="full" title="Pełny ekran">⛶</button>
         <button class="mini rad-min" title="Zwiń">▾</button></div>
       <div class="rad-body">
-        <div class="rad-scope"><canvas class="rad-echo" width="${PX}" height="${PX}"></canvas><canvas class="rad-ovl"></canvas></div>
+        <div class="rad-scope"><canvas class="rad-echo" ></canvas><canvas class="rad-ovl"></canvas></div>
+        <div class="rad-side">
         <div class="rad-ctl">
           <button data-a="rng-">−</button><b class="rad-rng2"></b><button data-a="rng+">+</button>
           <button data-a="orient"></button><button data-a="clr" title="Usuń cele ARPA">CLR</button>
@@ -68,10 +73,10 @@ export class Radar {
         <div class="rad-alarm"></div>
         <table class="rad-tgt"><thead><tr><th>#</th><th>NAM</th><th>ODL</th><th>COG</th><th>SOG</th><th>CPA</th><th>TCPA</th></tr></thead><tbody></tbody></table>
         <div class="rad-hint">Kliknij echo, aby śledzić cel (ARPA). EBL/VRM: kliknij przycisk, potem przeciągnij po ekranie.</div>
+        </div>
       </div>`;
     const q = s => this.root.querySelector(s);
     this.echo = q('.rad-echo'); this.ectx = this.echo.getContext('2d');
-    this.img = this.ectx.createImageData(PX, PX); this.u32 = new Uint32Array(this.img.data.buffer);
     this.ovl = q('.rad-ovl'); this.octx = this.ovl.getContext('2d');
     this.scope = q('.rad-scope');
     this.root.querySelectorAll('[data-s]').forEach(el => { el.value = this[el.dataset.s]; el.oninput = () => { this[el.dataset.s] = +el.value; }; });
@@ -80,7 +85,7 @@ export class Radar {
     this.#labels();
 
     let drag = null;
-    const pos = ev => { const r = this.ovl.getBoundingClientRect(); return [ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2, r.width / 2]; };
+    const pos = ev => { const r = this.ovl.getBoundingClientRect(); return [ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2, Math.min(r.width, r.height) / 2]; };
     this.ovl.addEventListener('pointerdown', ev => { drag = { moved: false, p: pos(ev) }; this.ovl.setPointerCapture(ev.pointerId); });
     this.ovl.addEventListener('pointermove', ev => {
       const [x, y, R] = pos(ev);
@@ -145,7 +150,7 @@ export class Radar {
   #acquire(x, y, R) {
     const own = this.getOwn(); if (!own) return false;
     const up = this.upBrg(own) * D2R, scale = R / (this.range * NM);
-    let best = null, bd = 14;
+    let best = null, bd = 14 * this.ui;
     for (const s of traffic.ships) {
       const dn = s.n - own.n, de = s.e - own.e;
       const a = Math.atan2(de, dn) - up, d = Math.hypot(dn, de) * scale;
@@ -158,7 +163,29 @@ export class Radar {
   }
 
   // ------------------------------------------------------------ LUT: piksel -> (kierunek, odległość)
+  #resolution(PX, BINS) {
+    const old = this.buf, ob = this.bins;
+    this.px = PX; this.bins = BINS;
+    this.buf = new Uint8Array(SPOKES * BINS);
+    if (old) for (let k = 0; k < SPOKES; k++) for (let i = 0; i < BINS; i++) this.buf[k * BINS + i] = old[k * ob + Math.floor(i * ob / BINS)];   // obraz zostaje
+    this.echo.width = this.echo.height = PX;
+    this.img = this.ectx.createImageData(PX, PX); this.u32 = new Uint32Array(this.img.data.buffer);
+    this.#lut();
+  }
+
+  // Dopasowanie do miejsca: koło echa wypełnia krótszy bok, opisy i symbole rosną na dużym ekranie.
+  #fit() {
+    const W = this.ovl.clientWidth, H = this.ovl.clientHeight, S = Math.min(W, H);
+    if (S < 20 || (W === this.fitW && H === this.fitH)) return;
+    this.fitW = W; this.fitH = H;
+    this.ui = Math.max(1, Math.min(2.2, S / 620));
+    Object.assign(this.echo.style, { width: S + 'px', height: S + 'px', left: this.ovl.offsetLeft + (W - S) / 2 + 'px', top: this.ovl.offsetTop + (H - S) / 2 + 'px' });
+    const [px, bins] = resFor(S);
+    if (px !== this.px || bins !== this.bins) this.#resolution(px, bins);
+  }
+
   #lut() {
+    const PX = this.px, BINS = this.bins;
     this.lutA = new Int16Array(PX * PX); this.lutB = new Int16Array(PX * PX);
     const c = PX / 2;
     for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
@@ -172,6 +199,7 @@ export class Radar {
 
   // ------------------------------------------------------------ jeden promień anteny
   #spoke(k, own, tgts, now) {
+    const BINS = this.bins;
     const brg = (k + 0.5) / SPOKES * 360, cb = Math.cos(brg * D2R), sb = Math.sin(brg * D2R);
     const binM = this.range * NM / BINS, base = k * BINS;
     const g = 0.35 + this.gain * 1.6;
@@ -226,13 +254,15 @@ export class Radar {
     const now = performance.now() / 1000, dt = Math.min(0.25, now - this.lastT);
     this.lastT = now;
     if (!own) return;
+    this.#fit();
+    const BINS = this.bins;
     const rngM = this.range * NM;
     // cele w zasięgu
     const tgts = [];
     const addT = (n, e, size, s) => {
       const [b, r] = brgDist(own.n, own.e, n, e);
       if (r > rngM || r < 15) return;
-      tgts.push({ b, r, ha: Math.atan2(size / 2, r) * R2D, ext: Math.max(size / 2, rngM / BINS), s });
+      tgts.push({ b, r, ha: Math.atan2(size / 2, r) * R2D, ext: Math.max(size / 2, rngM / MIN_EXT), s });
     };
     for (const s of traffic.ships) addT(s.n, s.e, s.L * 0.7, Math.min(1, 0.45 + s.L / 300));
     for (const m of marks) if (m.n != null) addT(m.n, m.e, 6, m.kind === 'lighthouse' ? 0.9 : 0.55);
@@ -288,10 +318,11 @@ export class Radar {
   }
 
   #overlay(own, st, up) {
-    const cv = this.ovl, ctx = this.octx, dpr = window.devicePixelRatio || 1;
-    const W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const cv = this.ovl, ctx = this.octx, dpr = (cv.ownerDocument.defaultView || window).devicePixelRatio || 1, k = this.ui;
+    const cw = Math.round(cv.clientWidth * dpr), ch = Math.round(cv.clientHeight * dpr);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const W = cv.clientWidth / k, H = cv.clientHeight / k;              // jednostki rysunku: piksele ekranu / k
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); ctx.clearRect(0, 0, W, H);
     const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2, sc = R / (this.range * NM);
     const scr = (brg, d) => { const a = (brg - up) * D2R; return [cx + Math.sin(a) * d * sc, cy - Math.cos(a) * d * sc]; };
     const scrNE = (n, e) => { const [b, d] = brgDist(own.n, own.e, n, e); return scr(b, d); };

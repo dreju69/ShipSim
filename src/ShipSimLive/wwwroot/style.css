@@ -119,6 +119,7 @@ header.top .sub { color: var(--dim); font-size: 12px; }
 #radar.collapsed .rad-body { display: none; }
 .rad-scope { position: relative; width: 100%; aspect-ratio: 1; }
 .rad-scope canvas { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+.only-win { display: none; }
 .rad-echo { border-radius: 50%; image-rendering: auto; }
 .rad-ovl { cursor: crosshair; }
 .rad-ctl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px 8px; font: 11px ui-monospace, Menlo, monospace; }
@@ -228,3 +229,29 @@ dialog h2 { margin-top: 0; }
 /* zasłona po zakończeniu programu z przeglądarki */
 .app-ended { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 2rem; font-size: 1.2rem; background: #10161c; color: #e6edf3; }
 .recDir { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- osobne okno radaru / mapy (okno.html) */
+.win #host { position: absolute; inset: 0; }
+.win .only-win { display: inline-block; }
+.win #vchart { position: absolute; inset: 0; }
+.win .chartbar { max-width: calc(100% - 16px); }
+.win #radar { position: absolute; inset: 0 !important; width: auto; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; --f: clamp(11px, 1.5vmin, 18px); }
+.win .rad-head { cursor: default; font-size: var(--f); }
+.win .rad-min { display: none; }
+.win #radar .rad-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 520px); }
+.win .rad-scope { aspect-ratio: auto; height: 100%; min-height: 0; }
+.win .rad-side { overflow-y: auto; min-height: 0; padding: 6px 0; border-left: 1px solid var(--line); }
+.win .rad-ctl { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.win .rad-ctl, .win .rad-ctl button, .win .rad-tgt, .win .rad-sliders label { font-size: var(--f); }
+.win .rad-ctl button { padding: .45em 2px; }
+.win .rad-sliders { flex-direction: column; padding: 8px; }
+.win .rad-alarm { font-size: calc(var(--f) * 1.15); }
+.win .rad-hint { font-size: var(--f); }
+#winmsg { position: absolute; inset: 0; display: none; place-items: center; padding: 2rem; text-align: center; font-size: 16px; color: var(--dim); background: var(--bg); z-index: 60; }
+.idle #winmsg { display: grid; }
+@media (max-aspect-ratio: 1/1) {
+  .win #radar .rad-body { grid-template-columns: none; grid-template-rows: minmax(0, 1fr) auto; }
+  .win .rad-side { max-height: 45vh; border-left: 0; border-top: 1px solid var(--line); }
+  .win .rad-ctl { grid-template-columns: repeat(5, 1fr); }
+  .win .rad-sliders { flex-direction: row; }
+}

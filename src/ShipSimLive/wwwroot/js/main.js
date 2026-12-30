@@ -6,7 +6,7 @@ import { ensureMask, maskNE, maskLL, CLS, tilesOk, tilesErr } from './tiles.js';
 import * as tiles from './tiles.js';
 import { ensureMarks, reproject, status as smStatus } from './seamarks.js';
 import * as sm from './seamarks.js';
-import { sim, post, initApp, loadShip, startPolling, onState, pose, orders, env, run } from './sim.js';
+import { sim, post, initApp, loadShip, startPolling, onState, pose, orders, env, run, keepPolling } from './sim.js';
 import { traffic, setupTraffic, updateTraffic, velNE } from './traffic.js';
 import { Chart, predict } from './chart.js';
 import { Radar } from './radar.js';
@@ -14,9 +14,13 @@ import { View3D } from './view3d.js';
 import { ShipPreview } from './shippreview.js';
 import * as G from './instruments.js';
 import { layerPicker, encForTimeOfDay } from './layers.js';
+import { definePanel, isOut, focusPanel, setWindowKeys, setIdle, setOnBlocked, checkClosed, publishWindows } from './windows.js';
 import { T as TC, alpha, bindThemePicker, themeName } from './theme.js';
 
-const $ = id => document.getElementById(id);
+// Wszystkie elementy są zapamiętane na starcie, bo radar i mapa mogą być w innym oknie, czyli poza tym dokumentem.
+const els = {};
+document.querySelectorAll('[id]').forEach(el => { els[el.id] = el; });
+const $ = id => els[id];
 
 // Miejsca startu – współrzędne przybliżone; dokładne położenie wybiera się kliknięciem na mapie.
 const PLACES = [
@@ -207,7 +211,7 @@ function enterSim(fresh) {
   chart.follow = true; $('followBtn').classList.add('on');
   chart.setView(runInfo.lat0, runInfo.lon0, 14);
   $('eWDir').value = cfg.wDir; $('eWKn').value = cfg.wKn; $('eCDir').value = cfg.cDir; $('eCKn').value = cfg.cKn; $('eDepth').value = cfg.depth; $('eTr').value = cfg.trN;
-  mode = 'sim'; document.body.className = 'mode-sim';
+  mode = 'sim'; document.body.className = 'mode-sim'; setIdle(false);
   if (fresh) telIdx = G.telegraphIndex(cfg.spd, sim.ship);
 }
 
@@ -220,7 +224,18 @@ function initSim() {
 
   // widoki
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
-  $('radarBtn').onclick = () => { radarOn = !radarOn; $('radar').classList.toggle('hidden', !radarOn); $('radarBtn').classList.toggle('on', radarOn); };
+  $('radarBtn').onclick = () => { if (isOut('radar')) focusPanel('radar'); else { radarOn = !radarOn; showRadar(); } };
+  definePanel('radar', $('radar'), {
+    size: [1100, 780], draw: () => { const own = advance(); if (own) radar.frame(own, sim.st); },
+    onChange: out => { radarOn = true; showRadar(); setLabel($('radarBtn'), out ? 'Radar ⧉' : 'Radar'); },
+  });
+  definePanel('mapa', $('vchart'), {
+    size: [1100, 780], draw: () => { const own = advance(); if (own) drawChart(own); },
+    onChange: applyView,
+  });
+  setWindowKeys(onKey);
+  setOnBlocked(() => notify('Przeglądarka zablokowała osobne okno. Zezwól tej stronie na wyskakujące okna (ikona w pasku adresu) i kliknij jeszcze raz.', 10000));
+  publishWindows();
   document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { v3d.setView(b.dataset.cam); document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('on', x === b)); });
   $('binoc').onclick = () => $('binoc').classList.toggle('on', v3d.toggleBinoculars());
   dragFloat($('radar'), $('radar').querySelector('.rad-head'));
@@ -246,7 +261,7 @@ function initSim() {
       try { const f = await stopRec(); if (f) savedInfo(f, 'Zapisano nagranie'); }
       catch (e) { notify(e.message + '. Nagranie nadal trwa.', 10000); return; }
     }
-    mode = 'setup'; document.body.className = 'mode-setup'; refreshSetup();
+    mode = 'setup'; document.body.className = 'mode-setup'; setIdle(true); refreshSetup();
   };
   $('recBtn').onclick = async () => {
     try {
@@ -289,10 +304,22 @@ function initSim() {
 }
 
 function setView(v) {
-  viewMode = v; $('stage').className = 'v-' + v;
-  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (isOut('mapa')) { if (v !== 'bridge') focusPanel('mapa'); return; }
+  viewMode = v; applyView();
+}
+// Mapa w osobnym oknie: tu zostaje widok 3D, a po powrocie mapy wraca poprzedni układ.
+const shownView = () => isOut('mapa') ? 'bridge' : viewMode;
+function applyView() {
+  const v = shownView(), out = isOut('mapa');
+  $('stage').className = 'v-' + v;
+  document.querySelectorAll('[data-view]').forEach(b => {
+    b.classList.toggle('on', b.dataset.view === v || (out && b.dataset.view === 'chart'));
+    if (b.dataset.view === 'split') b.hidden = out;
+    if (b.dataset.view === 'chart') setLabel(b, out ? 'Mapa ⧉' : 'Mapa');
+  });
   chart.dirty = true;
 }
+function showRadar() { $('radar').classList.toggle('hidden', !radarOn); $('radarBtn').classList.toggle('on', radarOn); }
 
 const curRud = () => sim.st ? (sim.st.mode === 0 ? sim.st.rudderOrd : sim.st.rudder) : 0;
 function setRudder(r) { r = Math.max(-35, Math.min(35, Math.round(r))); orders({ mode: 0, rudderDeg: r }); if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; } }
@@ -369,7 +396,7 @@ function nudgeCourse(d) {
 function setTelegraph(i) { telIdx = i; orders({ speedKn: G.telegraphSpeed(i, sim.ship) }); }
 
 function onKey(ev) {
-  if (mode !== 'sim' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if (mode !== 'sim' || /INPUT|SELECT|TEXTAREA/.test(ev.target.ownerDocument?.activeElement?.tagName)) return;
   const k = ev.key;
   if (k === 'ArrowLeft' || k === 'ArrowRight') { const d = k === 'ArrowLeft' ? -1 : 1; if (ev.shiftKey) setRudder(curRud() + d); else stepRudder(d); }
   else if (k === 'ArrowUp') setTelegraph(Math.max(0, telIdx - 1));
@@ -512,11 +539,12 @@ function notify(html, ms) {
 
 // ---------------------------------------------------------------- pętla obrazu
 let lastAux = 0, lastChart = 0;
-function loop() {
-  requestAnimationFrame(loop);
-  if (mode === 'setup') { if (setupChart && (setupChart.dirty)) setupChart.draw(); return; }
-  const own = pose(), st = sim.st;
-  if (!st) return;
+// Wspólny krok przed rysowaniem: ruch statków, ślad, dane mapy. Wołany z każdego okna; liczy się tylko czas symulacji.
+// Zwraca położenie własnego statku albo null, gdy nie ma czego rysować.
+function advance() {
+  keepPolling();
+  if (mode === 'setup' || !sim.st) return null;
+  const own = pose();
   updateTraffic(own.t, own.n, own.e);
   if (own.t < trailT - 1) { trail = []; trailT = -1; }
   if (own.t - trailT >= 10) { trail.push([own.n, own.e]); trailT = own.t; if (trail.length > 2000) trail.shift(); }
@@ -530,20 +558,32 @@ function loop() {
     ensureMask(lat, lon, 30000, 11);
     ensureMarks(lat, lon);
   }
-  // mapa
-  if (viewMode !== 'bridge' && now - lastChart > 33) {
-    lastChart = now;
-    if (chart.follow) {
-      const up = chart.orient === 'north' ? 0 : chart.orient === 'head' ? own.hdg : chart.courseRef;
-      chart.rot = up;
-      const off = chart.orient === 'north' ? 0 : (chart.h || 600) * 0.22 * chart.mpp();
-      const [la, lo] = toLL(own.n + off * Math.cos(up * D2R), own.e + off * Math.sin(up * D2R));
-      chart.setView(la, lo);
-    }
-    chart.draw();
+  return own;
+}
+function drawChart(own) {
+  const now = performance.now();
+  if (now - lastChart <= 33) return;
+  lastChart = now;
+  if (chart.follow) {
+    const up = chart.orient === 'north' ? 0 : chart.orient === 'head' ? own.hdg : chart.courseRef;
+    chart.rot = up;
+    const off = chart.orient === 'north' ? 0 : (chart.h || 600) * 0.22 * chart.mpp();
+    const [la, lo] = toLL(own.n + off * Math.cos(up * D2R), own.e + off * Math.sin(up * D2R));
+    chart.setView(la, lo);
   }
-  if (radarOn) radar.frame(own, st);
-  v3d.frame(own, viewMode !== 'chart');
+  chart.draw();
+}
+// pętla okna głównego; radar i mapa w osobnych oknach rysują się same (windows.js)
+function loop() {
+  requestAnimationFrame(loop);
+  checkClosed();
+  if (mode === 'setup') { if (setupChart && (setupChart.dirty)) setupChart.draw(); return; }
+  const own = advance();
+  if (!own) return;
+  const v = shownView();
+  if (!isOut('mapa') && v !== 'bridge') drawChart(own);
+  if (!isOut('radar') && radarOn) radar.frame(own, sim.st);
+  v3d.frame(own, v !== 'chart');
   checkAlerts(own);
 }
 
@@ -551,7 +591,7 @@ function loop() {
 function dragFloat(el, handle) {
   let d = null;
   handle.addEventListener('pointerdown', ev => {
-    if (ev.target.tagName === 'BUTTON') return;
+    if (ev.target.tagName === 'BUTTON' || el.ownerDocument !== document) return;
     const r = el.getBoundingClientRect(), pr = el.parentElement.getBoundingClientRect();
     d = { x: ev.clientX, y: ev.clientY, l: r.left - pr.left, t: r.top - pr.top };
     handle.setPointerCapture(ev.pointerId);

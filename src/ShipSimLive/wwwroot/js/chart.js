@@ -22,7 +22,7 @@ export class Chart {
 
   // ------------------------------------------------------------ odwzorowanie
   #size() {
-    const dpr = window.devicePixelRatio || 1, w = this.cv.clientWidth, h = this.cv.clientHeight;
+    const dpr = (this.cv.ownerDocument.defaultView || window).devicePixelRatio || 1, w = this.cv.clientWidth, h = this.cv.clientHeight;
     if (this.cv.width !== Math.round(w * dpr) || this.cv.height !== Math.round(h * dpr)) { this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); }
     this.w = w; this.h = h; this.dpr = dpr;
   }
