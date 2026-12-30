@@ -150,12 +150,9 @@
       <div class="panel">
         <h3>STER <span class="tag" id="modeTag"></span></h3>
         <canvas id="wheel" class="g-wheel"></canvas>
-        <div class="rudbtn" title="Ster w lewo [°]">
-          <button data-r="-35">35</button><button data-r="-30">30</button><button data-r="-25">25</button><button data-r="-20">20</button><button data-r="-15">15</button><button data-r="-10">10</button><button data-r="-5">5</button>
-        </div>
-        <button class="wide" id="midBtn">0° (midship)</button>
-        <div class="rudbtn" title="Ster w prawo [°]">
-          <button data-r="5">5</button><button data-r="10">10</button><button data-r="15">15</button><button data-r="20">20</button><button data-r="25">25</button><button data-r="30">30</button><button data-r="35">35</button>
+        <div class="rudsl" id="rudSl" role="slider" aria-label="Nastawa steru" aria-valuemin="-35" aria-valuemax="35" aria-valuenow="0"
+             title="Nastawa steru [°]: przeciągnij suwak albo kliknij wartość na skali">
+          <div class="scale" id="rudScale"><div class="bar"></div><div class="fill" id="rudFill"></div><div class="thumb" id="rudThumb"></div></div>
         </div>
       </div>
       <div class="panel">
