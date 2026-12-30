@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>ShipSim 2027</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("shipsim.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<!-- Osobne okno radaru albo mapy (okno.html?co=radar | mapa). Panel przenosi tu okno główne – patrz js/windows.js. -->
+<body class="win">
+<div id="host"></div>
+<div id="winmsg"></div>
+<script>
+const kind = new URLSearchParams(location.search).get('co');
+const host = document.getElementById('host'), msg = document.getElementById('winmsg');
+document.title = (kind === 'mapa' ? 'Mapa' : 'Radar') + ' – ShipSim 2027';
+let owner = null;
+// Sprawdzane co pół sekundy, bo okno główne można odświeżyć (wtedy panel trzeba odebrać od nowa) albo zamknąć.
+function link() {
+  const main = window.opener;
+  if (!main || main.closed) {
+    host.replaceChildren(); owner = null;
+    msg.textContent = 'Okno główne ShipSim jest zamknięte. To okno można zamknąć.';
+    document.body.classList.add('idle');
+    window.close(); return;
+  }
+  let hub = null;
+  try { hub = main.__shipsimWindows || null; } catch (e) { /* w oknie głównym jest inna strona */ }
+  if (hub === owner && hub) return;
+  owner = hub; host.replaceChildren();
+  msg.textContent = 'Czekam na okno główne ShipSim…';
+  document.body.classList.add('idle');
+  if (hub && !hub.attach(kind, window)) window.close();
+}
+link();
+setInterval(link, 500);
+</script>
+</body>
+</html>

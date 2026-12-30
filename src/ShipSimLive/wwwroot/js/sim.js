@@ -30,6 +30,7 @@ export async function initApp() {
       end.textContent = 'Program ShipSim został zakończony. Możesz zamknąć tę kartę.'
         + (saved.file ? ` Nagranie zapisano: ${saved.recDir} → ${saved.file}` : '');
       document.body.append(end);
+      dispatchEvent(new Event('shipsim-quit'));          // zamyka osobne okna radaru i mapy
     };
   } catch (e) { /* starszy serwer bez /api/app */ }
 }
@@ -65,8 +66,11 @@ export async function loadShip() {
 
 // Odczyt stanu, który minął się z nową nastawą, jest pomijany – inaczej na chwilę wracałby poprzedni tryb steru.
 let orderSeq = 0, ordersPending = 0;
+let polling = false, polledAt = 0;
 
 async function poll() {
+  if (polling) return;
+  polling = true;
   try {
     const seq = orderSeq, busy = ordersPending > 0;
     const r = await fetch('/api/state', { cache: 'no-store' });
@@ -76,9 +80,11 @@ async function poll() {
       sim.listeners.forEach(fn => fn(sim.st));
     }
   } catch { sim.online = false; }
-  setTimeout(poll, 100);
+  polling = false; polledAt = performance.now();
 }
-export function startPolling() { poll(); }
+export async function startPolling() { await poll(); setTimeout(startPolling, 100); }
+// Przeglądarka spowalnia setTimeout w zasłoniętym oknie; wtedy odczyt pogania klatka z osobnego okna radaru lub mapy.
+export function keepPolling() { if (performance.now() - polledAt > 150) poll(); }
 
 // Pozycja przewidziana na chwilę bieżącą (n, e w m; hdg w °; t w s czasu symulacji).
 export function pose() {

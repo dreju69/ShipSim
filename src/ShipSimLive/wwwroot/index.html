@@ -104,6 +104,7 @@
         <button id="followBtn" class="on">Śledź</button>
         <span id="layersBridge"></span>
         <label><input type="checkbox" id="predOn" checked> prognoza</label>
+        <button data-win="toggle">⧉ Osobne okno</button><button data-win="full" class="only-win" title="Pełny ekran">⛶</button>
       </div>
       <div class="cursor" id="cursorInfo"></div>
     </div>
@@ -209,6 +210,7 @@
   <p><b>Co jest tylko obrazem:</b> mapa (OpenStreetMap przekolorowana na barwy ENC, bez głębokości), znaki nawigacyjne (OpenSeaMap / OpenStreetMap), ruch innych statków (stała prędkość, omijanie lądu), fale i kołysanie w 3D, zakłócenia radaru. Głębokość jest jedna dla całego akwenu (wpisana w ustawieniach), nie z mapy. Model nie zna efektu brzegu ani holowników.</p>
   <p><b>Ląd:</b> maska lądu powstaje z kolorów mapy OSM. Kontakt kadłuba z lądem jest sygnalizowany, ale statek się nie zatrzymuje. Mosty nad wodą mogą dać fałszywy alarm.</p>
   <p><b>Radar:</b> kliknij echo statku, aby śledzić je ARPA (wektor po ok. 30 s). EBL i VRM: kliknij przycisk, potem przeciągnij po ekranie radaru. Kółko myszy zmienia zakres.</p>
+  <p><b>Osobne okna:</b> przycisk „⧉ Osobne okno” na radarze i na mapie przenosi je do własnego okna, które można przeciągnąć na inny monitor i powiększyć (⛶ = pełny ekran). Przy przeniesionej mapie w oknie głównym zostaje widok 3D z panelem sterowania. Zamknięcie okna przywraca radar albo mapę na miejsce. Okno główne musi pozostać otwarte. Klawisze działają w każdym oknie.</p>
   <p><b>Widok 3D:</b> przeciągnij, aby rozejrzeć się; kółko zmienia pole widzenia; dwuklik wraca do kierunku widoku. „Z zewnątrz”: przeciąganie obraca, kółko przybliża.</p>
   <p><b>Sieć:</b> mapa, ląd w 3D, echa lądu i pławy pobierają dane z serwerów OpenStreetMap, OpenSeaMap i Overpass, więc potrzebny jest dostęp do internetu.</p>
   <p class="note">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1° (z Shift ±5°), spacja pauza, 1/2/3 widok, R radar, B lornetka.</p>

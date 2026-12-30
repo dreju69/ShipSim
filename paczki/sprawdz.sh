@@ -29,7 +29,7 @@ gotowe() { for _ in $(seq 20); do [ "$(get $U/api/app | json j.recPending)" = fa
 
 U=http://localhost:5080
 start; P1=$!; wait_up $U; ok "start: $(get $U/api/app)"
-get $U/ | grep -q 'ShipSim 2027'; get $U/js/main.js >/dev/null; get $U/lib/three.module.min.js >/dev/null; get $U/analiza.html >/dev/null
+get $U/ | grep -q 'ShipSim 2027'; get $U/js/main.js >/dev/null; get $U/lib/three.module.min.js >/dev/null; get $U/analiza.html >/dev/null; get $U/okno.html >/dev/null
 ok "strona i pliki interfejsu"
 SHIPS="$(get $U/api/ships)"; for S in kcs kontenerowiec_150m kvlcc2 kvlcc2_model_L7 agath alvanith amaranth amazonith amethyst amonith amuleth apatyth_2004 apatyth_2024 aragonith azuryth; do grep -q "\"$S.json\"" <<<"$SHIPS"; done; ok "statki"
 post $U/api/reset '{"speedKn":15,"headingDeg":0}'; post $U/api/rec/start '{"name":"test_paczki"}'

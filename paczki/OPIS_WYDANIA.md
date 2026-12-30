@@ -1,9 +1,11 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 1.1.3**
+**Zmiany w 2.0.0**
 
-- Ster ustawia się suwakiem ze skalą od 35° w lewo przez 0 do 35° w prawo, zamiast przyciskami. Lewa strona jest czerwona, prawa zielona.
-- Suwak można przeciągać myszką (co 1°) albo kliknąć wartość na skali (co 5°). Klawisze działają jak dotąd.
+- **Radar i mapa w osobnych oknach.** Przycisk „⧉ Osobne okno” przenosi radar albo mapę do własnego okna, które można postawić na innym monitorze. W oknie głównym zostaje widok 3D z panelem sterowania, więc da się pracować na trzech ekranach.
+- **Skalowanie.** Radar i mapa wypełniają całe okno, także na pełnym ekranie (⛶). Na dużym ekranie radar ma dokładniejszy obraz echa oraz większe opisy i symbole.
+- Przy przenoszeniu zostają zakres, EBL/VRM, śledzone cele i widok mapy. Klawisze sterowania działają w każdym oknie.
+- Zamknięcie okna przywraca radar albo mapę do okna głównego. Okno główne musi pozostać otwarte.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 
