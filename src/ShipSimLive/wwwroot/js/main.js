@@ -204,7 +204,7 @@ function enterSim(fresh) {
   reproject(); v3d.reprojectBuoys();
   setupTraffic(runInfo.trN, runInfo.seed);
   radar.seaState = cfg.sea; radar.rainAmt = cfg.rain;
-  v3d.setTimeOfDay(cfg.tod); v3d.setVisibility(cfg.vis); v3d.setSeaState(cfg.sea);
+  v3d.setTimeOfDay(cfg.tod); v3d.setVisibility(cfg.vis); v3d.setSeaState(cfg.sea); v3d.setWind(cfg.wDir);
   v3d.buildOwnShip(sim.ship);
   v3d.land.cn = 1e9;                                   // wymuś budowę lądu
   encForTimeOfDay(cfg.tod);
@@ -294,7 +294,7 @@ function initSim() {
   // środowisko w trakcie
   $('eApply').onclick = () => {
     cfg.wDir = +$('eWDir').value; cfg.wKn = +$('eWKn').value; cfg.cDir = +$('eCDir').value; cfg.cKn = +$('eCKn').value; cfg.depth = +$('eDepth').value; saveCfg();
-    env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth });
+    env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth }); v3d.setWind(cfg.wDir);
     const n = +$('eTr').value; if (n !== traffic.count) { runInfo.trN = n; localStorage.setItem('shipsim.run', JSON.stringify(runInfo)); setupTraffic(n, runInfo.seed + 1); }
   };
 

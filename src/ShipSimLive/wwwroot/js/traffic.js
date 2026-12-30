@@ -5,14 +5,14 @@
 import { rng, D2R, R2D, KN, wrap360, wrap180 } from './geo.js';
 import { maskNE, CLS } from './tiles.js';
 
-const TYPES = [
-  { type: 'Kontenerowiec', L: 260, B: 36, spd: [12, 16], hull: 0x2a3f66, sup: 0xf0f0f0, h: 30, cargo: 'box' },
-  { type: 'Masowiec', L: 190, B: 30, spd: [9, 12], hull: 0x6b2222, sup: 0xf2f2f2, h: 26, cargo: 'bulk' },
-  { type: 'Zbiornikowiec', L: 180, B: 32, spd: [9, 13], hull: 0x1c1c1c, sup: 0xffffff, h: 26, cargo: 'tank' },
-  { type: 'Prom', L: 200, B: 30, spd: [14, 18], hull: 0x16365f, sup: 0xffffff, h: 34, cargo: 'ferry' },
-  { type: 'Drobnicowiec', L: 90, B: 14, spd: [8, 11], hull: 0x2f5a3a, sup: 0xeeeeee, h: 14, cargo: 'bulk' },
-  { type: 'Kuter rybacki', L: 25, B: 7, spd: [5, 9], hull: 0x9c2f22, sup: 0xffffff, h: 7, cargo: 'none' },
-  { type: 'Holownik', L: 32, B: 11, spd: [6, 10], hull: 0x252525, sup: 0xd94b1f, h: 9, cargo: 'none' },
+export const TYPES = [
+  { type: 'Kontenerowiec', L: 260, B: 36, spd: [12, 16], h: 30, cargo: 'box' },
+  { type: 'Masowiec', L: 190, B: 30, spd: [9, 12], h: 26, cargo: 'bulk' },
+  { type: 'Zbiornikowiec', L: 180, B: 32, spd: [9, 13], h: 26, cargo: 'tank' },
+  { type: 'Prom', L: 200, B: 30, spd: [14, 18], h: 34, cargo: 'ferry' },
+  { type: 'Drobnicowiec', L: 90, B: 14, spd: [8, 11], h: 14, cargo: 'bulk' },
+  { type: 'Kuter rybacki', L: 25, B: 7, spd: [5, 9], h: 7, cargo: 'none' },
+  { type: 'Holownik', L: 32, B: 11, spd: [6, 10], h: 9, cargo: 'none' },
 ];
 const NAMES = ['NORDIC STAR', 'BALTIC WIND', 'ODRA TRADER', 'WOLIN', 'POMERANIA', 'SKANDIA', 'MARE LIBERUM', 'KORMORAN',
   'GRYF', 'SEA PILOT', 'AMBER BAY', 'POLARIS', 'VISTULA', 'HANSA LINK', 'JANTAR', 'BALTIC MERMAID'];
