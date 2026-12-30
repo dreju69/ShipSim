@@ -31,7 +31,7 @@ poprzedni interfejs pod `http://localhost:5080/klasyczny.html`.
 - **Widok 3D (Three.js):** z mostka, ze skrzydeł, na rufę i z zewnątrz; lornetka; morze z falowaniem, ląd z mapy OSM
   jako płaska rzeźba z drzewami i zabudową, pławy ze światłami, inne statki ze światłami nawigacyjnymi, dzień / zmierzch / noc, mgła.
 - **Przyrządy:** log dopplerowski (prędkość wzdłużna, poprzeczna dziobu i rufy), HDG / COG / SOG / STW / ROT / dryf,
-  koło sterowe z przyciskami, telegraf maszynowy (10 pozycji), kompas z autopilotem, wskaźnik prędkości kątowej,
+  koło sterowe z suwakiem steru (35° L – 0 – 35° P), telegraf maszynowy (10 pozycji), kompas z autopilotem, wskaźnik prędkości kątowej,
   wskaźnik steru, wiatr pozorny; nagrywanie prób jak dotąd.
 
 Co jest **tylko obrazem** (nie wpływa na fizykę): fale i kołysanie w 3D, zakłócenia radaru, ruch innych statków
@@ -125,7 +125,7 @@ daje się zatrzymać ręcznie sterem przeciwnym 35°, ale **autopilot (limit 20�
 
 ## Sterowanie
 
-- **Kurs:** autopilot (kurs zadany, limit steru) albo ster ręczny (suwak, przyciski L/P).
+- **Kurs:** autopilot (kurs zadany, limit steru) albo ster ręczny (suwak: przeciąganie co 1°, kliknięcie na skali co 5°).
 - **Prędkość:** nastawa od „cała wstecz” (wartości ujemne) do prędkości eksploatacyjnej statku; ustala obroty odpowiadające tej prędkości na wodzie spokojnej.
 - **Środowisko:** wiatr (węzły, kierunek skąd), prąd (węzły, kierunek dokąd); zmiana w trakcie próby dozwolona.
 - **Tempo:** ×1 … ×60. **Stan początkowy:** prędkość i kurs ruchu ustalonego.

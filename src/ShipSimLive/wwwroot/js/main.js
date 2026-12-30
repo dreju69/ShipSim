@@ -266,8 +266,7 @@ function initSim() {
   };
 
   // ster
-  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => setRudder(+b.dataset.r));
-  $('midBtn').onclick = () => setRudder(0);
+  initRudderSlider();
   $('wheel').onclick = ev => { const r = ev.target.getBoundingClientRect(); stepRudder(ev.clientX - r.left < r.width / 2 ? -1 : 1); };
   $('apBtn').onclick = toggleAp;
   document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => nudgeCourse(+b.dataset.h));
@@ -297,6 +296,62 @@ function setView(v) {
 
 const curRud = () => sim.st ? (sim.st.mode === 0 ? sim.st.rudderOrd : sim.st.rudder) : 0;
 function setRudder(r) { r = Math.max(-35, Math.min(35, Math.round(r))); orders({ mode: 0, rudderDeg: r }); if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; } }
+
+// Suwak steru: kliknięcie wybiera najbliższą wartość ze skali (co 5°), przeciąganie ustawia co 1°.
+let rudSending = false, rudNext = null;
+// W trakcie przeciągania kolejna nastawa czeka na przyjęcie poprzedniej, żeby ostatnia zawsze dotarła na końcu.
+async function dragRudder(r) {
+  if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; showRudder(); }
+  rudNext = r;
+  if (rudSending) return;
+  rudSending = true;
+  try { while (rudNext !== null) { const v = rudNext; rudNext = null; await orders({ mode: 0, rudderDeg: v }); } }
+  catch (e) { rudNext = null; }
+  finally { rudSending = false; }
+}
+function initRudderSlider() {
+  const el = $('rudSl'), scale = $('rudScale');
+  for (let d = -35; d <= 35; d += 5) {
+    const side = d % 10 ? 'up' : 'dn', left = (d + 35) / 70 * 100 + '%';
+    const tick = document.createElement('i'), num = document.createElement('span');
+    tick.className = 'tick ' + side; num.className = `num ${side} ${d < 0 ? 'port' : d > 0 ? 'stbd' : ''}`;
+    num.textContent = Math.abs(d); tick.style.left = num.style.left = left;
+    scale.insertBefore(tick, $('rudThumb')); scale.append(num);
+  }
+  const lim = v => Math.max(-35, Math.min(35, v)) + 0;          // + 0 zamienia -0 na 0
+  const at = x => { const r = scale.getBoundingClientRect(); return (x - r.left) / r.width * 70 - 35; };
+  let drag = null;
+  el.onpointerdown = ev => {
+    if (ev.button !== 0 || !sim.st) return;
+    ev.preventDefault(); el.setPointerCapture(ev.pointerId);
+    const t = $('rudThumb').getBoundingClientRect();
+    const grab = ev.clientX >= t.left - 1 && ev.clientX <= t.right + 1 && ev.clientY >= t.top && ev.clientY <= t.bottom;
+    drag = { id: ev.pointerId, x: ev.clientX, off: grab ? curRud() - at(ev.clientX) : 0, moved: false, last: null };
+    if (!grab) dragRudder(drag.last = lim(5 * Math.round(at(ev.clientX) / 5)));
+  };
+  el.onpointermove = ev => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.moved && Math.abs(ev.clientX - drag.x) < 3) return;
+    drag.moved = true;
+    const v = lim(Math.round(at(ev.clientX) + drag.off));
+    if (v !== drag.last) dragRudder(drag.last = v);
+  };
+  el.onpointerup = ev => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.moved && drag.last === null) dragRudder(lim(5 * Math.round(at(ev.clientX) / 5)));   // kliknięcie w sam uchwyt
+    drag = null;
+  };
+  el.onpointercancel = () => { drag = null; };
+}
+// Koło i suwak: w trybie ręcznym nastawa, na autopilocie rzeczywiste wychylenie.
+function showRudder() {
+  const ap = sim.st.mode === 1, r = curRud(), x = v => (Math.max(-35, Math.min(35, v)) + 35) / 70 * 100;
+  G.wheel($('wheel'), r);
+  $('rudSl').classList.toggle('ap', ap);
+  $('rudSl').setAttribute('aria-valuenow', Math.round(r));
+  $('rudThumb').style.left = x(r) + '%';
+  const f = $('rudFill'); f.style.left = Math.min(50, x(r)) + '%'; f.style.width = Math.abs(x(r) - 50) + '%'; f.classList.toggle('port', r < 0);
+}
 // następna nastawa z podziałki co 5° (także z wychylenia pośredniego, np. po autopilocie)
 function stepRudder(dir) { const q = Math.round(curRud()) / 5; setRudder(5 * (dir < 0 ? Math.ceil(q) - 1 : Math.floor(q) + 1)); }
 // Przycisk AP i klawisz A: ręczny -> autopilot na bieżącym kursie; autopilot -> ręczny ze sterem w położeniu zero (midship).
@@ -364,7 +419,7 @@ function onStateUpdate(st) {
   $('modeTag').textContent = ap ? 'AUTOPILOT' : 'RĘCZNY';
   setLabel($('apBtn'), ap ? `AP ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.');
   $('apBtn').classList.toggle('on', ap);
-  G.wheel($('wheel'), ap ? st.rudder : st.rudderOrd);
+  showRudder();
   const exact = Math.abs(G.telegraphSpeed(telIdx, s) - st.speedOrd) < 0.05;
   if (!exact) telIdx = G.telegraphIndex(st.speedOrd, s);
   G.telegraph($('telegraph'), telIdx, exact, st.rpm / Math.max(1, s.maxRpm));

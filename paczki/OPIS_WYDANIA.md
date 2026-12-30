@@ -1,11 +1,9 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 1.1.2**
+**Zmiany w 1.1.3**
 
-- Poprawiony błąd: nagranie w toku przepadało bez komunikatu przy nowym starcie, zmianie statku i zamknięciu programu przez system. Teraz zapisuje się samo.
-- Wyjście z mostka przyciskiem „Zakończ” kończy i zapisuje nagranie, więc od razu jest na stronie „Analiza nagrań”.
-- W czasie nagrywania przycisk REC zmienia się w „Zapisz”, a komunikat o zapisie nie chowa się już pod radarem.
-- Nagrania zapisują się w folderze `nagrania` obok programu. Gdy nie wolno tam pisać, trafiają jak dotąd do `ShipSim/nagrania` w folderze użytkownika. Program pokazuje, gdzie zapisuje, a lista obejmuje oba miejsca.
+- Ster ustawia się suwakiem ze skalą od 35° w lewo przez 0 do 35° w prawo, zamiast przyciskami. Lewa strona jest czerwona, prawa zielona.
+- Suwak można przeciągać myszką (co 1°) albo kliknąć wartość na skali (co 5°). Klawisze działają jak dotąd.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 
