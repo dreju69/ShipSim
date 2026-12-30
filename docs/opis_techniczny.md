@@ -31,7 +31,7 @@ poprzedni interfejs pod `http://localhost:5080/klasyczny.html`.
 - **Osobne okna:** „⧉ Osobne okno” przenosi radar albo mapę do własnego okna przeglądarki (`okno.html`), które można postawić na innym
   monitorze; treść wypełnia całe okno. Panel jest przenoszony, nie kopiowany (`js/windows.js`): kod i stan zostają w oknie głównym,
   więc musi ono być otwarte. Każde okno rysuje się własnym zegarem klatek, dlatego radar i mapa działają także przy zasłoniętym oknie głównym.
-- **Widok 3D (Three.js):** z mostka, ze skrzydeł, na rufę i z zewnątrz; lornetka; morze z falowaniem, ląd z mapy OSM
+- **Widok 3D (Three.js):** z mostka, ze skrzydeł, na rufę i z zewnątrz; lornetka; morze z falowaniem, odbiciami, pianą i kilwaterem, cienie słońca, ląd z mapy OSM
   jako płaska rzeźba z drzewami i zabudową, pławy ze światłami, inne statki ze światłami nawigacyjnymi, dzień / zmierzch / noc, mgła.
 - **Przyrządy:** log dopplerowski (prędkość wzdłużna, poprzeczna dziobu i rufy), HDG / COG / SOG / STW / ROT / dryf,
   koło sterowe z suwakiem steru (35° L – 0 – 35° P), telegraf maszynowy (10 pozycji), kompas z autopilotem, wskaźnik prędkości kątowej,
@@ -46,7 +46,7 @@ Interfejs potrzebuje internetu (tile.openstreetmap.org, tiles.openseamap.org, ov
 fizyka i przyrządy, ale mapa, ląd w 3D, echa lądu i pławy są puste. Biblioteka Three.js (licencja MIT) jest w `wwwroot/lib`.
 
 Kod interfejsu: `wwwroot/index.html`, `style.css`, `js/` – `main.js` (całość i sterowanie), `chart.js` (mapa),
-`radar.js`, `windows.js` (osobne okna radaru i mapy), `view3d.js`, `shipmodels.js` (modele 3D statków: ekran startowy i widok 3D), `shippreview.js` (podgląd statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (Overpass),
+`radar.js`, `windows.js` (osobne okna radaru i mapy), `view3d.js`, `water.js` (morze, odbicia, piana, kilwater), `shipmodels.js` (modele 3D statków: ekran startowy i widok 3D), `trafficmodels.js` (modele statków obcych), `shippreview.js` (podgląd statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (Overpass),
 `sim.js` (łączność z serwerem), `geo.js` (współrzędne). Punkt startu na mapie zna tylko interfejs – fizyka liczy
 w metrach od punktu (0, 0), tak jak wcześniej.
 

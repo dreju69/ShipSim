@@ -1,21 +1,36 @@
-// Widok 3D z mostka (Three.js): niebo, morze z falowaniem (tylko obraz), ląd z kafelków OSM
+// Widok 3D z mostka (Three.js): niebo, morze z odbiciami (water.js, tylko obraz), cienie słońca, ląd z kafelków OSM
 // (płaski, z drzewami i zabudową rozstawionymi według klas terenu), pławy z OpenStreetMap,
-// własny statek (model z shipmodels.js), inne statki ze światłami nawigacyjnymi.
+// własny statek (shipmodels.js), inne statki (trafficmodels.js) ze światłami nawigacyjnymi w ich sektorach.
 // Kołysanie statku zależy od wybranego stanu morza i nie wpływa na fizykę.
 
 import { T as TC } from './theme.js';
 import * as THREE from '../lib/three.module.min.js';
-import { toLL, toNE, llToPx, pxToLL, D2R, R2D, hash2, wrap360, fx } from './geo.js';
+import { KN, toLL, toNE, llToPx, pxToLL, D2R, R2D, hash2, wrap360, fx } from './geo.js';
 import { classTile, maskNE, CLS, MASK_Z, onTile } from './tiles.js';
 import { marks, onMarks } from './seamarks.js';
 import { traffic } from './traffic.js';
-import { buildShipModel, disposeModel } from './shipmodels.js';
+import { buildShipModel, disposeModel, mergeModel } from './shipmodels.js';
+import { buildTrafficModel } from './trafficmodels.js';
+import { Water, Wake, hullFoam, anchor, SKY_GLSL } from './water.js';
 
+// day: jasność piany i grzywaczy; deep: barwa światła wychodzącego z wody (liniowo)
 const TOD = {
-  day:   { zen: 0x3f7fc4, hor: 0xc9dcea, sun: 0xfff4e0, sunI: 2.2, hemi: 1.2, elev: 38, deep: [0.05, 0.16, 0.22], lights: 0.0, sunDisc: 1 },
-  dusk:  { zen: 0x1d2a4a, hor: 0xe8a070, sun: 0xffb070, sunI: 0.9, hemi: 0.55, elev: 2, deep: [0.04, 0.07, 0.11], lights: 0.8, sunDisc: 1 },
-  night: { zen: 0x02040a, hor: 0x0b1424, sun: 0x8090b0, sunI: 0.05, hemi: 0.06, elev: -20, deep: [0.008, 0.015, 0.025], lights: 1.0, sunDisc: 0 },
+  day:   { zen: 0x4a86c5, hor: 0xc3d7e6, sun: 0xfff1da, sunI: 2.9, hemi: 1.45, elev: 38, deep: [0.010, 0.052, 0.066], day: 0.92, glint: 1, lights: 0.0, sunDisc: 1 },
+  dusk:  { zen: 0x34456e, hor: 0xdca384, sun: 0xff9a55, sunI: 1.5, hemi: 0.62, elev: 4, deep: [0.008, 0.018, 0.028], day: 0.34, glint: 0.8, lights: 0.8, sunDisc: 1 },
+  night: { zen: 0x060a14, hor: 0x141d2c, sun: 0x8090b0, sunI: 0.05, hemi: 0.06, elev: -20, deep: [0.0006, 0.0014, 0.0022], day: 0.02, glint: 0, lights: 1.0, sunDisc: 0 },
 };
+
+// Dwie mapy cienia jednego słońca: dokładna wokół własnego statku i zgrubna dla statków obcych i zabudowy.
+// Drugie światło ma zerową jasność, dostarcza tylko mapy, której shader używa poza zasięgiem pierwszej.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, m => `
+    #if NUM_DIR_LIGHT_SHADOWS == 2 && UNROLLED_LOOP_INDEX == 0
+    { vec3 c0 = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
+      if ( all( greaterThan( c0, vec3( 0.0 ) ) ) && all( lessThan( c0, vec3( 1.0 ) ) ) ) { ${m} }
+      else if ( receiveShadow ) { directionalLightShadow = directionalLightShadows[ 1 ]; ${m.replace('directionalShadowMap[ i ]', 'directionalShadowMap[ 1 ]').replace('vDirectionalShadowCoord[ i ]', 'vDirectionalShadowCoord[ 1 ]')} } }
+    #else
+    ${m}
+    #endif`);
+const FAR_R = 2600;                                      // zasięg zgrubnej mapy cienia [m]
 
 export class View3D {
   constructor(container, overlay) {
@@ -23,6 +38,9 @@ export class View3D {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
+    this.quality = 2; this.autoQuality = true; this.slow = { t: 0, n: 0, last: 0 };
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.5, 70000);
@@ -31,7 +49,7 @@ export class View3D {
     this.orbit = { yaw: 220 * D2R, pitch: 18 * D2R, dist: 900 };
     this.tod = 'day'; this.visKm = 15; this.seaState = 2;
     this.t0 = performance.now();
-    this.#sky(); this.#water(); this.#lights();
+    this.#sky(); this.water = new Water(this.scene); this.#lights();
     this.land = { near: null, far: null, cn: 1e9, ce: 1e9, dirty: true, lastBuild: 0 };
     this.buoys = new THREE.Group(); this.scene.add(this.buoys); this.buoyFor = new Map();
     this.others = new Map();
@@ -49,54 +67,21 @@ export class View3D {
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, disc: { value: 1 } },
       vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*p; }`,
-      fragmentShader: `uniform vec3 zen, hor, sunCol, sunDir; uniform float disc; varying vec3 vD;
-        void main(){ float h = max(vD.y, 0.0); vec3 c = mix(hor, zen, pow(h, 0.55));
-          if (vD.y < 0.0) c = hor;
-          float s = max(dot(normalize(vD), sunDir), 0.0);
-          c += sunCol * (pow(s, 900.0) * 3.0 * disc + pow(s, 12.0) * 0.25);
-          gl_FragColor = vec4(c, 1.0); }`,
+      fragmentShader: `${SKY_GLSL} uniform float disc; varying vec3 vD;
+        void main(){ vec3 d = normalize(vD);
+          vec3 c = skyCol(d) + sunCol * smoothstep(0.99990, 0.99997, dot(d, sunDir)) * 4.0 * disc;
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
     });
     this.sky = new THREE.Mesh(g, this.skyMat); this.sky.renderOrder = -1; this.scene.add(this.sky);
   }
 
-  #water() {
-    const g = new THREE.PlaneGeometry(120000, 120000, 1, 1); g.rotateX(-Math.PI / 2);
-    this.waterMat = new THREE.ShaderMaterial({
-      uniforms: {
-        t: { value: 0 }, amp: { value: 0.3 }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
-        deep: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-        fogCol: { value: new THREE.Color() }, fogNear: { value: 1000 }, fogFar: { value: 15000 },
-      },
-      vertexShader: `#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w;
-#include <logdepthbuf_vertex>
-}`,
-      fragmentShader: `#include <logdepthbuf_pars_fragment>
-uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, fogCol; varying vec3 vW;
-        vec2 wv(vec2 p, vec2 d, float k, float s){ float ph = dot(p, d) * k + t * s; return d * k * cos(ph); }
-        void main(){
-          #include <logdepthbuf_fragment>
-          vec2 p = vW.xz; float dist = length(cameraPosition - vW);
-          vec2 g = 0.60 * wv(p, normalize(vec2(1.0, 0.3)), 0.07, 1.1) + 0.40 * wv(p, normalize(vec2(-0.4, 1.0)), 0.11, 1.4)
-                 + 0.25 * wv(p, normalize(vec2(0.7, -0.6)), 0.23, 2.0) + 0.15 * wv(p, normalize(vec2(-0.9, -0.2)), 0.47, 2.9)
-                 + 0.08 * wv(p, normalize(vec2(0.2, 0.9)), 1.10, 4.3) + 0.05 * wv(p, normalize(vec2(-0.6, 0.8)), 2.3, 6.1);
-          float a = amp / (1.0 + dist / 1500.0);
-          vec3 n = normalize(vec3(-g.x * a, 1.0, -g.y * a));
-          vec3 v = normalize(cameraPosition - vW);
-          float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-          vec3 r = reflect(-v, n);
-          float spec = pow(max(dot(r, sunDir), 0.0), 260.0);
-          vec3 c = mix(deep, sky, fres * 0.85) + sunCol * spec * 1.6;
-          gl_FragColor = vec4(mix(c, fogCol, smoothstep(fogNear, fogFar, dist)), 1.0);
-        }`,
-    });
-    this.water = new THREE.Mesh(g, this.waterMat); this.scene.add(this.water);
-  }
-
   #lights() {
     this.hemi = new THREE.HemisphereLight(0xdde8ff, 0x4a5a4a, 1); this.scene.add(this.hemi);
-    this.sunL = new THREE.DirectionalLight(0xffffff, 2); this.scene.add(this.sunL); this.scene.add(this.sunL.target);
+    this.sunL = new THREE.DirectionalLight(0xffffff, 2); this.farL = new THREE.DirectionalLight(0x000000, 0);
+    for (const [l, size] of [[this.sunL, 3072], [this.farL, 4096]]) { l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.autoUpdate = false; this.scene.add(l, l.target); }
+    this.farT = 0; this.sunDir = new THREE.Vector3(0, 1, 0);
     this.scene.fog = new THREE.Fog(0xffffff, 1000, 15000);
   }
 
@@ -106,11 +91,12 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
     const sd = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     this.skyMat.uniforms.zen.value.setHex(T.zen); this.skyMat.uniforms.hor.value.setHex(T.hor);
     this.skyMat.uniforms.sunDir.value.copy(sd); this.skyMat.uniforms.sunCol.value.setHex(T.sun); this.skyMat.uniforms.disc.value = T.sunDisc;
-    const wu = this.waterMat.uniforms;
-    wu.sunDir.value.copy(sd); wu.sunCol.value.setHex(T.sun).multiplyScalar(tod === 'night' ? 0.05 : 1);
-    wu.deep.value.setRGB(...T.deep); wu.sky.value.setHex(T.hor).lerp(new THREE.Color(T.zen), 0.3);
+    const wu = this.water.mat.uniforms, night = tod === 'night';
+    wu.zen.value.setHex(T.zen); wu.hor.value.setHex(T.hor); wu.sunDir.value.copy(sd);
+    this.skyMat.uniforms.sunCol.value.multiplyScalar(night ? 0.02 : 1); wu.sunCol.value.copy(this.skyMat.uniforms.sunCol.value);
+    wu.deep.value.setRGB(...T.deep); wu.day.value = T.day; wu.glint.value = T.glint;
     this.hemi.intensity = T.hemi; this.sunL.color.setHex(T.sun); this.sunL.intensity = T.sunI;
-    this.sunL.position.copy(sd).multiplyScalar(1000);
+    this.sunDir.copy(sd);
     this.lightsOn = T.lights;
     this.setVisibility(this.visKm);
   }
@@ -119,11 +105,16 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
     const T = TOD[this.tod], fogC = new THREE.Color(T.hor);
     if (km < 4) fogC.lerp(new THREE.Color(this.tod === 'night' ? 0x101418 : 0xb8bec4), 0.7);
     this.scene.fog.color.copy(fogC); this.scene.fog.near = km * 80; this.scene.fog.far = km * 1000;
-    const wu = this.waterMat.uniforms; wu.fogCol.value.copy(fogC); wu.fogNear.value = km * 80; wu.fogFar.value = km * 1000;
+    const wu = this.water.mat.uniforms; wu.fogCol.value.copy(fogC); wu.fogNear.value = km * 80; wu.fogFar.value = km * 1000;
     if (km < 4) { this.skyMat.uniforms.hor.value.copy(fogC); this.skyMat.uniforms.zen.value.copy(fogC).lerp(new THREE.Color(T.zen), 0.35); }
     else { this.skyMat.uniforms.hor.value.setHex(T.hor); this.skyMat.uniforms.zen.value.setHex(T.zen); }
+    wu.hor.value.copy(this.skyMat.uniforms.hor.value); wu.zen.value.copy(this.skyMat.uniforms.zen.value);
+    // we mgle słońce jest rozproszone: słabsze cienie, brak ostrego odblasku i tarczy
+    const clear = km < 4 ? Math.max(0.1, km / 4) ** 1.5 : 1;
+    this.sunL.intensity = T.sunI * clear; this.hemi.intensity = T.hemi * (1 + 0.5 * (1 - clear)); wu.glint.value = T.glint * clear; this.skyMat.uniforms.disc.value = km < 4 ? 0 : T.sunDisc;
   }
-  setSeaState(s) { this.seaState = s; this.waterMat.uniforms.amp.value = 0.12 + s * 0.18; }
+  setSeaState(s) { this.seaState = s; this.water.setSeaState(s); }
+  setWind(from) { this.water.setWind(from); }                              // kierunek biegu fal
 
   #glowTex() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -140,20 +131,35 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
 
   // ------------------------------------------------------------ własny statek
   buildOwnShip(ship) {
-    if (this.own) { this.scene.remove(this.own); disposeModel(this.own); }
-    const g = buildShipModel(ship), { L, B, eye, mast } = g.userData;
+    if (this.own) { this.#dropWater(this.own); this.scene.remove(this.own); disposeModel(this.own); }
+    const g = mergeModel(buildShipModel(ship)), { L, B, eye, mast, hull } = g.userData;
     g.rotation.order = 'YXZ';
-    g.getObjectByName('piana').visible = false;            // biały pas nie reaguje na światło, w nocy by świecił
-    const dim = { day: 1, dusk: 0.45, night: 0.05 }[this.tod];
-    g.traverse(o => { if (o.isLine) o.material.color.multiplyScalar(dim); });   // reling też nie ma oświetlenia
+    const ring = g.getObjectByName('piana'); ring.removeFromParent(); disposeModel(ring);     // pas z podglądu, tu piana jest w water.js
+    this.#addWater(g, L, B, hull.level(0));
+    this.dimLines(g);
     // światła nawigacyjne własne (widoczne z zewnątrz)
     const lamp = (c, x, y, z) => { const l = this.light(c, 7); l.position.set(x, y, z); g.add(l); };
     lamp(0xffffff, 0, mast.y, mast.z);
     lamp(0xff3030, -eye.wing, eye.y, eye.z + 1); lamp(0x30ff60, eye.wing, eye.y, eye.z + 1);
-    this.scene.add(g);
+    this.scene.add(g); this.ownV = 0; this.ownP = null;
     this.own = g; this.eye = eye;
     this.orbit.dist = Math.max(200, 1.8 * L);
     this.ownDims = { L, B };
+  }
+
+  // Reling (linie) nie reaguje na oświetlenie, więc przyciemnia się je wg pory dnia.
+  dimLines(g) { const dim = { day: 1, dusk: 0.35, night: 0.02 }[this.tod]; g.traverse(o => { if (o.isLine) o.material.color.multiplyScalar(dim); }); }
+
+  // Piana przy burtach i kilwater statku g (leżą płasko na wodzie, nie kołyszą się ze statkiem).
+  #addWater(g, L, B, wl) {
+    const foam = hullFoam(this.water.foamU, { ...wl, L, B }), wake = new Wake(this.water.foamU, L, B);
+    foam.position.y = 0.1; g.userData.foam = foam; g.userData.wake = wake; this.scene.add(foam, wake.mesh);
+  }
+  #dropWater(g) { for (const m of [g.userData.foam, g.userData.wake.mesh]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+  #moveWater(g, n, e, hdg, v) {
+    const { foam, wake } = g.userData;
+    foam.position.set(e, 0.1, -n); foam.rotation.y = -hdg * D2R; foam.material.uniforms.power.value = Math.min(1, Math.max(0, (v - 0.4) / 6.5)); anchor(foam.material, n, e);
+    wake.update(n, e, hdg * D2R, v);
   }
 
   // ------------------------------------------------------------ ląd
@@ -202,7 +208,7 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
       pos.setY(k, h);
     }
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true;
     m.position.set(cx, 0, cz);
     m.userData.rect = [Math.min(e0, e1), Math.max(e0, e1), Math.min(-n0, -n1), Math.max(-n0, -n1)];
     // wysokość terenu w punkcie świata (x = wschód, zw = -północ), interpolacja dwuliniowa
@@ -271,10 +277,11 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
         M.compose(P.set(je, gy(je, -jn) - 0.5, -jn), Q.identity(), S.set(1, 1, 1)); trees.setMatrixAt(nt++, M);
       }
     }
-    trees.count = nt; houses.count = nh;
+    trees.count = nt; houses.count = nh; houses.castShadow = houses.receiveShadow = trees.receiveShadow = true; this.farT = 0;
     if (houses.instanceColor) houses.instanceColor.needsUpdate = true;
     this.trees = trees; this.houses = houses;
     this.scene.add(trees); this.scene.add(houses);
+    this.water.noRefl = [this.sky, this.land.far];
   }
 
   // ------------------------------------------------------------ pławy
@@ -290,15 +297,23 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
 
   // ------------------------------------------------------------ inne statki
   #syncTraffic(time) {
-    const seen = new Set();
+    const seen = new Set(), cam = this.camera.position, ss = this.seaState;
     for (const s of traffic.ships) {
       let g = this.others.get(s);
-      if (!g) { g = otherShip(s, this); this.scene.add(g); this.others.set(s, g); }
-      g.position.set(s.e, Math.sin(time * 0.6 + s.mmsi) * 0.2, -s.n);
-      g.rotation.y = -s.hdg * D2R;
+      if (!g) { g = otherShip(s, this); this.#addWater(g, s.L, s.B, g.userData.wl); this.scene.add(g); this.others.set(s, g); }
+      // kołysanie na fali: małe jednostki mocniej i szybciej (tylko obraz)
+      const { body, rise, lamps } = g.userData, k = Math.min(1, 45 / s.L), ph = s.mmsi % 100, w = 2 * Math.PI / (4 + s.L / 22);
+      g.position.set(s.e, 0, -s.n); g.rotation.y = -s.hdg * D2R;
+      body.position.y = rise + Math.sin(time * w * 0.8 + ph) * 0.13 * ss * k;
+      body.rotation.z = (Math.sin(time * w + ph) * (0.2 + 1.1 * k) * ss + s.rot * 0.03) * D2R; body.rotation.x = Math.sin(time * w * 1.3 + ph * 2) * (0.05 + 0.55 * k) * ss * D2R;
+      this.#moveWater(g, s.n, s.e, s.hdg, s.sog * KN);
+      // sektory świateł: namiar kamery względem dziobu statku
+      const rb = wrap180d(Math.atan2(cam.x - s.e, -cam.z - s.n) * R2D - s.hdg);
+      for (const l of lamps) l.userData.out = rb < l.userData.arc[0] || rb > l.userData.arc[1];
+      lamps[lamps.length - 1].userData.out = Math.abs(rb) < 112.5;                       // rufowe: 135° wokół rufy
       seen.add(s);
     }
-    for (const [s, g] of this.others) if (!seen.has(s)) { this.scene.remove(g); this.others.delete(s); }
+    for (const [s, g] of this.others) if (!seen.has(s)) { this.#dropWater(g); this.scene.remove(g); disposeModel(g); this.others.delete(s); }
   }
 
   // ------------------------------------------------------------ kamera i mysz
@@ -336,7 +351,6 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
     const sz = this.renderer.getSize(new THREE.Vector2());
     if (sz.x !== W || sz.y !== H) { this.renderer.setSize(W, H, false); this.renderer.domElement.style.width = W + 'px'; this.renderer.domElement.style.height = H + 'px'; }
     const time = (performance.now() - this.t0) / 1000;
-    this.waterMat.uniforms.t.value = time;
 
     // ląd: przebudowa po odejściu o 2,5 km albo po dociągnięciu kafelków (najczęściej co 4 s)
     const far = Math.hypot(own.n - this.land.cn, own.e - this.land.ce) > 2500;
@@ -353,6 +367,10 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
     g.rotation.z = Math.sin(time * 2 * Math.PI / 11) * 0.25 * ss * D2R - this.roll6 * D2R;
     g.rotation.x = Math.sin(time * 2 * Math.PI / 7.5 + 1) * 0.08 * ss * D2R + this.pitch6 * D2R;
     g.updateMatrixWorld();
+    // prędkość do piany i kilwateru: z przesunięcia w czasie symulacji (w pauzie zostaje ostatnia)
+    const q = this.ownP; if (q && own.t < q.t) { g.userData.wake.pts.length = 0; this.ownV = 0; }     // nowy przebieg
+    if (!q || own.t < q.t || own.t - q.t > 0.5) { if (q && own.t > q.t && own.t - q.t < 30) this.ownV = Math.hypot(own.n - q.n, own.e - q.e) / (own.t - q.t); this.ownP = { n: own.n, e: own.e, t: own.t }; }
+    this.#moveWater(g, own.n, own.e, own.hdg, this.ownV);
 
     this.#syncTraffic(time);
     // światła: pławy błyskają wg okresu, widoczne o zmierzchu i w nocy (w dzień słabo)
@@ -361,11 +379,16 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
       if (!o.userData.light) return;
       let on = li;
       if (o.userData.period) { const ph = (time % o.userData.period) / o.userData.period; on *= o.userData.char === 'Iso' ? (ph < 0.5 ? 1 : 0) : o.userData.char === 'Oc' ? (ph < 0.8 ? 1 : 0) : (ph < 0.18 ? 1 : 0); }
+      if (o.userData.out) on = 0;
       o.visible = on > 0.05; o.material.opacity = Math.max(0.05, on);
     });
 
-    // kamera
-    const cam = this.camera;
+    this.#placeCamera(own); this.#render(own, W, H, time);
+    this.#drawTape(own);
+  }
+
+  #placeCamera(own) {
+    const cam = this.camera, g = this.own;
     if (this.view === 'outside') {
       const o = this.orbit, a = -own.hdg * D2R + o.yaw;
       cam.position.set(own.e + Math.sin(a) * Math.cos(o.pitch) * o.dist, Math.sin(o.pitch) * o.dist + 10, -own.n + Math.cos(a) * Math.cos(o.pitch) * o.dist);
@@ -379,11 +402,47 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
       cam.rotation.set(this.pitch + g.rotation.x, g.rotation.y + this.yaw, g.rotation.z * 0.7);
       cam.fov = this.fov;
     }
-    cam.aspect = W / H; cam.updateProjectionMatrix();
+  }
+
+  // Klatka: mapy cienia, scena odbita w wodzie (do tekstury), właściwy obraz.
+  #render(own, W, H, time) {
+    const cam = this.camera, R = this.renderer, now = performance.now();
+    cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.sky.position.copy(cam.position);
-    this.water.position.set(cam.position.x, 0, cam.position.z);
-    this.renderer.render(this.scene, cam);
-    this.#drawTape(own);
+    this.water.update(time, cam);
+    const sun = this.quality > 0 && this.sunDir.y > 0 && this.sunL.intensity > 0.1;
+    this.#shadowBox(this.sunL, own, Math.max(190, this.ownDims.L * 0.62), 0.28); this.sunL.shadow.intensity = this.farL.shadow.intensity = sun ? 1 : 0;
+    this.sunL.shadow.needsUpdate = sun;
+    if (sun && (now - this.farT > 250 || this.farL.shadow.map === null)) { this.farT = now; this.#shadowBox(this.farL, own, FAR_R, 1.6); this.farL.shadow.needsUpdate = true; }
+    R.shadowMap.needsUpdate = true; R.info.reset();
+    this.water.reflect = this.quality > 1;
+    const pr = R.getPixelRatio() * 0.5;
+    this.water.renderReflection(R, this.scene, cam, Math.max(2, Math.round(W * pr)), Math.max(2, Math.round(H * pr)));
+    this.water.shadowFrom(this.sunL, sun);
+    R.render(this.scene, cam);
+    this.#watchSpeed(now);
+  }
+
+  // Ustawia światło nad statkiem; środek mapy przesuwa się o całe piksele, żeby krawędzie cieni nie drżały.
+  #shadowBox(l, own, r, bias) {
+    const c = l.shadow.camera, d = this.sunDir, px = 2 * r / l.shadow.mapSize.x, x = new THREE.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x);
+    const p = new THREE.Vector3(own.e, 0, -own.n), a = Math.round(p.dot(x) / px) * px, b = Math.round(p.dot(y) / px) * px;
+    l.target.position.copy(x).multiplyScalar(a).addScaledVector(y, b).addScaledVector(d, p.dot(d)); l.target.updateMatrixWorld();
+    l.position.copy(l.target.position).addScaledVector(d, r * 1.5); l.updateMatrixWorld();
+    if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 3; c.updateProjectionMatrix(); l.shadow.normalBias = bias; l.shadow.bias = -0.0007; }
+  }
+
+  // Za słaba karta graficzna: po ok. 4 s poniżej 20 klatek/s obraz upraszcza się o stopień
+  // (2 = pełny, 1 = bez odbić statków i z rozdzielczością 1:1, 0 = także bez cieni).
+  #watchSpeed(now) {
+    const s = this.slow, dt = now - s.last; s.last = now;
+    if (!this.autoQuality || !this.quality) return;
+    s.gaps = dt > 700 ? (s.gaps || 0) + 1 : 0;
+    if (s.gaps && s.gaps < 5) { s.t = s.n = 0; return; }                            // pojedyncza przerwa: okno było zasłonięte
+    s.t += dt; s.n++;
+    if (s.t < 4000 && !s.gaps) return;
+    if (s.t / s.n > 50) { this.quality--; this.renderer.setPixelRatio(1); }
+    s.t = s.n = s.gaps = 0;
   }
 
   // pasek namiarów nad widokiem
@@ -412,40 +471,15 @@ uniform float t, amp, fogNear, fogFar; uniform vec3 sunDir, deep, sky, sunCol, f
 
 const wrap180d = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
 
-// kadłub: zarys pokładu wyciągnięty w górę; dziób -z, rufa +z
-function hullMesh(L, B, H, hullCol, deckCol, bowFrac) {
-  const s = new THREE.Shape(), hb = B / 2, fwd = -L / 2, aft = L / 2, bow = bowFrac * L;
-  s.moveTo(0, fwd);
-  s.quadraticCurveTo(hb * 0.95, fwd + bow * 0.25, hb, fwd + bow);
-  s.lineTo(hb, aft - 0.08 * L); s.quadraticCurveTo(hb, aft, hb * 0.55, aft); s.lineTo(-hb * 0.55, aft);
-  s.quadraticCurveTo(-hb, aft, -hb, aft - 0.08 * L); s.lineTo(-hb, fwd + bow);
-  s.quadraticCurveTo(-hb * 0.95, fwd + bow * 0.25, 0, fwd);
-  const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false, curveSegments: 10 });
-  g.rotateX(Math.PI / 2); g.translate(0, H, 0);          // kształt w płaszczyźnie x-z, wysokość w górę
-  return new THREE.Mesh(g, [new THREE.MeshLambertMaterial({ color: deckCol }), new THREE.MeshLambertMaterial({ color: hullCol })]);
-}
-
+// Statek obcy: model z trafficmodels.js i światła wg COLREG (arc = widoczny sektor względem dziobu, w stopniach).
 function otherShip(s, v) {
-  const g = new THREE.Group();
-  const fb = Math.max(2, s.L * 0.045), L = s.L, B = s.B;
-  const hull = hullMesh(L, B, fb, s.hull, 0x5d4a3a, s.cargo === 'ferry' ? 0.22 : 0.15); g.add(hull);
-  const white = new THREE.MeshLambertMaterial({ color: s.sup });
-  const supH = s.h * 0.55, supL = Math.max(6, L * (s.cargo === 'ferry' ? 0.7 : 0.1));
-  const supZ = s.cargo === 'ferry' ? -L * 0.05 : s.cargo === 'box' ? -L * 0.12 : L / 2 - supL / 2 - L * 0.04;
-  const sup = new THREE.Mesh(new THREE.BoxGeometry(B * 0.8, supH, supL), white); sup.position.set(0, fb + supH / 2, supZ); g.add(sup);
-  if (s.cargo === 'box') {
-    const cols = [0xb03a2e, 0x2e6fb0, 0x3a8f4a, 0xd9a520, 0x777777, 0x8a3fa0];
-    for (let k = 0; k < 10; k++) {
-      const z = -L * 0.38 + k * L * 0.075; if (Math.abs(z - supZ) < supL) continue;
-      const c = new THREE.Mesh(new THREE.BoxGeometry(B * 0.9, 8 + (k % 3) * 2.5, L * 0.065), new THREE.MeshLambertMaterial({ color: cols[(k * 7 + s.mmsi) % cols.length] }));
-      c.position.set(0, fb + 4 + (k % 3) * 1.25, z); g.add(c);
-    }
-  }
-  const lz = supZ - supL / 2, ly = fb + supH + 1;
-  const mh = v.light(0xffffff, 6); mh.position.set(0, ly + 8, lz - L * 0.15); g.add(mh);
-  const p = v.light(0xff2020, 6); p.position.set(-B / 2, ly - 1, lz); g.add(p);
-  const st = v.light(0x20ff50, 6); st.position.set(B / 2, ly - 1, lz); g.add(st);
-  const sl = v.light(0xffffff, 5); sl.position.set(0, fb + 2, L / 2); g.add(sl);
+  const g = buildTrafficModel(s), { body, eye, mast, L } = g.userData, lamps = [];
+  const lamp = (c, size, x, y, z, a, b) => { const l = v.light(c, size); l.position.set(x, y, z); l.userData.arc = [a, b]; body.add(l); lamps.push(l); };
+  lamp(0xffffff, 6, 0, mast.y, mast.z, -112.5, 112.5);
+  if (L > 50 && mast.z < 0) lamp(0xffffff, 6, 0, Math.max(eye.y + 9, mast.y + 5), eye.z + 6, -112.5, 112.5);   // drugie masztowe, wyżej i bliżej rufy
+  lamp(0xff2020, 6, -eye.wing, eye.y - 0.5, eye.z + 1, -112.5, 0); lamp(0x20ff50, 6, eye.wing, eye.y - 0.5, eye.z + 1, 0, 112.5);
+  lamp(0xffffff, 5, 0, Math.max(3, L * 0.035), L / 2 + 0.5, -180, 180);
+  g.userData.lamps = lamps; v.dimLines(g);
   return g;
 }
 

@@ -14,7 +14,7 @@ const TANKER = {
   run: [0.24, 0.13], transom: [0.3, 0.72], keelRun: 0.33, bilge: 0.12, sheer: 0.05,
   hull: 0x23282e, bottom: 0x8e2f27, deck: 0x7c3b2e,
 };
-const CONTAINER = {
+export const CONTAINER = {
   type: 'container', depthRatio: 1.76, dpRatio: 0.7,
   rake: 0.03, bulb: 0.024, entry: [0.38, 0.23], entryPow: [1.7, 2.0], entryRoot: [1.0, 0.62],
   run: [0.34, 0.12], transom: [0.55, 0.93], keelRun: 0.42, bilge: 0.2, sheer: 0.32,
@@ -40,10 +40,10 @@ export function modelSpec(ship) {
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mat = (color, o) => new THREE.MeshLambertMaterial({ color, ...o });
+export const mat = (color, o) => new THREE.MeshLambertMaterial({ color, ...o });
 
 // Kadłub jako siatka wodnic. Zwraca grupę i funkcję half(X) = połowa szerokości pokładu.
-function buildHull(d, s) {
+export function buildHull(d, s) {
   const { L, B, T, fb } = d, hb = B / 2, N = s.N || 72;
   const FP = L / 2 - s.rake * L - (s.bulb > s.rake ? (s.bulb - s.rake) * L : 0);
   // wysokość pokładu; rufówka i dziobówka (poop, fcle) wznoszą się nad pokład ładunkowy na odcinku 0,045 L
@@ -153,7 +153,7 @@ function buildHull(d, s) {
 }
 
 // Elementy pokładowe: y to spód bryły, X to położenie wzdłuż statku (naprzód dodatnie).
-function kit(g) {
+export function kit(g) {
   const put = (m, x, y, X) => { m.position.set(x, y, -X); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   return {
     box: (w, h, l, m, x, y, X) => put(new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m), x, y + h / 2, X),
@@ -162,11 +162,11 @@ function kit(g) {
     pipeT: (r, l, m, x, y, X) => { const p = put(new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 8), m), x, y, X); p.rotation.z = Math.PI / 2; return p; },
   };
 }
-const M = () => ({ white: mat(0xeeeee8), glass: mat(0x1c2c38), dark: mat(0x23272d), grey: mat(0x9aa19f), pipe: mat(0xb9b29c), yellow: mat(0xd9a326), orange: mat(0xe8641b), green: mat(0x4a6b58) });
+export const M = () => ({ white: mat(0xeeeee8), glass: mat(0x1c2c38), dark: mat(0x23272d), grey: mat(0x9aa19f), pipe: mat(0xb9b29c), yellow: mat(0xd9a326), orange: mat(0xe8641b), green: mat(0x4a6b58) });
 
 // Nadbudówka: pokłady z rzędami okien, mostek ze skrzydłami, maszt radarowy.
 // Zwraca punkt obserwacji: tuż przed oknami mostka, na wysokości oczu (x skrzydeł = wing).
-function house(k, m, { X, y, w, l, decks, dh, wing }) {
+export function house(k, m, { X, y, w, l, decks, dh, wing }) {
   for (let i = 0; i < decks; i++) {
     const wi = w * (i === 0 ? 1.12 : 1);
     k.box(wi, dh * 0.94, l, m.white, 0, y + i * dh, X);
@@ -233,7 +233,7 @@ function dressTanker(g, d, s, hull) {
 }
 
 // Dziób: maszt, windy kotwiczne; rufa: windy cumownicze. Zwraca miejsce światła masztowego.
-function bowGear(k, m, d, hull, u) {
+export function bowGear(k, m, d, hull, u) {
   const { L, B, fb } = d, X = L * 0.445, y = hull.deckY(X);
   k.cyl(0.7 * u, 15 * u, m.white, 0, y, L * 0.43, 0.35 * u); k.box(5 * u, 0.4 * u, 0.6 * u, m.white, 0, y + 11 * u, L * 0.43);
   for (const sg of [1, -1]) {
@@ -252,7 +252,7 @@ function boxTexture() {
   x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 5; x.strokeRect(0, 0, 128, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-function dressContainer(g, d, s, hull) {
+export function dressContainer(g, d, s, hull) {
   const { L, B, fb } = d, k = kit(g), m = M(), u = Math.max(0.6, B / 32.2);
   const cw = 2.44, ch = 2.6, cl = 12.2, rows = Math.floor((B - 0.3) / (cw + 0.04)), pitch = cl + 2.2, base = fb + 1.8 * u;
   const tiers = Math.max(3, Math.round(B / 6.2)), Xh = -L / 2 + s.house * L, hl = Math.max(9, 0.052 * L);
@@ -290,7 +290,7 @@ function dressContainer(g, d, s, hull) {
   const Xb = L * 0.415; k.box(hull.half(Xb) * 1.7, 3.4 * u, 0.6, mat(s.hull), 0, hull.deckY(Xb), Xb);
   return { eye, mast: bowGear(k, m, d, hull, u * 0.8) };
 }
-const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+export const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 // Model statku z danych /api/ship. userData: wymiary, punkt obserwacji z mostka (eye), światło masztowe (mast).
 export function buildShipModel(ship) {
@@ -299,7 +299,35 @@ export function buildShipModel(ship) {
   const hull = buildHull(d, s), g = new THREE.Group();
   g.add(hull.group);
   const pts = ({ container: dressContainer, chem: dressChem }[s.type] || dressTanker)(g, d, s, hull, { kit, mat, M });
-  g.userData = { ...d, type: s.type, ...pts };
+  g.userData = { ...d, type: s.type, ...pts, hull };
+  return g;
+}
+
+// Scala elementy bez tekstur w najwyżej dwie siatki z kolorem w wierzchołkach. Obraz jest ten sam, a statek rysuje się
+// w kilku wywołaniach zamiast kilkuset, co jest potrzebne przy cieniach i odbiciach (scena rysowana kilka razy na klatkę).
+export function mergeModel(g) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), M4 = new THREE.Matrix4(), N3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  const bins = new Map(), used = [];
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.material.isMeshLambertMaterial || o.material.map || o.material.transparent) return;
+    const b = bins.get(o.material.side) || bins.set(o.material.side, { p: [], n: [], c: [], i: [] }).get(o.material.side);
+    const { position: P, normal: Nn } = o.geometry.attributes, base = b.p.length / 3, c = o.material.color, ix = o.geometry.index;
+    M4.multiplyMatrices(inv, o.matrixWorld); N3.getNormalMatrix(M4);
+    for (let k = 0; k < P.count; k++) {
+      v.fromBufferAttribute(P, k).applyMatrix4(M4); b.p.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(Nn, k).applyMatrix3(N3).normalize(); b.n.push(v.x, v.y, v.z); b.c.push(c.r, c.g, c.b);
+    }
+    for (let k = 0, e = ix ? ix.count : P.count; k < e; k++) b.i.push(base + (ix ? ix.getX(k) : k));
+    used.push(o);
+  });
+  for (const o of used) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+  for (const [side, b] of bins) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); geo.setIndex(b.i);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side })); m.castShadow = m.receiveShadow = true; g.add(m);
+  }
   return g;
 }
 

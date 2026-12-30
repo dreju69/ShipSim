@@ -1,11 +1,15 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 2.0.0**
+**Zmiany w 2.0.1** (widok 3D z mostka)
 
-- **Radar i mapa w osobnych oknach.** Przycisk „⧉ Osobne okno” przenosi radar albo mapę do własnego okna, które można postawić na innym monitorze. W oknie głównym zostaje widok 3D z panelem sterowania, więc da się pracować na trzech ekranach.
-- **Skalowanie.** Radar i mapa wypełniają całe okno, także na pełnym ekranie (⛶). Na dużym ekranie radar ma dokładniejszy obraz echa oraz większe opisy i symbole.
-- Przy przenoszeniu zostają zakres, EBL/VRM, śledzone cele i widok mapy. Klawisze sterowania działają w każdym oknie.
-- Zamknięcie okna przywraca radar albo mapę do okna głównego. Okno główne musi pozostać otwarte.
+- **Statki obce wyglądają jak statki.** Kontenerowiec, masowiec z żurawiami, zbiornikowiec, prom, drobnicowiec, kuter rybacki i holownik mają własne kadłuby, nadbudówki i wyposażenie, różne barwy oraz nazwę na burcie (holownik bez nazwy).
+- **Cienie** słońca na statkach, na wodzie i na lądzie.
+- **Woda.** Nowe fale zależne od stanu morza i kierunku wiatru, odblask słońca, grzywacze od stanu morza 3, piana przy burtach i kilwater zakrzywiony na zakręcie.
+- **Odbicia** statków, brzegu i świateł w wodzie.
+- Światła nawigacyjne statków obcych widać tylko w ich sektorach, więc nocą można z nich odczytać, jak statek płynie.
+- Jeśli karta graficzna nie nadąża, program sam wyłącza najpierw odbicia, a potem cienie.
+
+Fizyka ruchu statku się nie zmieniła. Radar i mapa w osobnych oknach działają jak w 2.0.0.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 

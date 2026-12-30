@@ -6,7 +6,7 @@
 import * as THREE from '../lib/three.module.min.js';
 
 // poop, fcle: [długość jako część Loa, wysokość ponad pokład ładunkowy w m]; house: przód nadbudówki od rufy jako część Loa
-const CHEM = {
+export const CHEM = {
   type: 'chem', depthRatio: 1.27, dpRatio: 0.58, N: 150, railH: 1.1,
   rake: 0.03, bulb: 0.022, entry: [0.24, 0.17], entryPow: [2.0, 2.3], entryRoot: [0.7, 0.55],
   run: [0.28, 0.12], transom: [0.35, 0.86], keelRun: 0.36, bilge: 0.12, sheer: 0,
@@ -151,9 +151,9 @@ export function dressChem(g, d, s, hull, h) {
 }
 
 // Nazwa na obu burtach dziobu: siatka przylegająca do poszycia. X0 = rufowy koniec napisu, len i hgt w metrach.
-function nameDecal(g, hull, text, X0, len, hgt) {
+export function nameDecal(g, hull, text, X0, len, hgt, color = '#f4f4f0') {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
-  const t = c.getContext('2d'); t.fillStyle = '#f4f4f0'; t.font = 'bold 118px Arial, Helvetica, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
+  const t = c.getContext('2d'); t.fillStyle = color; t.font = 'bold 118px Arial, Helvetica, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
   t.fillText(text, 512, 70, 1000);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const NX = 24, NY = 4, yTop = Math.min(hull.deckY(X0 + len / 2) * 0.86, hull.deckY(X0) * 0.96);
