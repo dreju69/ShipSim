@@ -254,6 +254,7 @@ public static class SelfTest
         // C1-C7: kontenerowiec 6 DOF -----------------------------------------
         SelfTest6.Run(recDir, shipDir);
         SelfTestTankers.Run(shipDir);
+        SelfTestTrack.Run(recDir, shipDir);
 
         // T ----------------------------------------------------------------
         Console.WriteLine();

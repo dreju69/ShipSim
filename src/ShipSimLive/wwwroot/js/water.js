@@ -4,6 +4,7 @@
 
 import * as THREE from '../lib/three.module.min.js';
 import { rng, D2R } from './geo.js';
+import { WaveField, WAVES_GLSL, NW } from './waves.js';
 
 // Niebo: ta sama funkcja maluje kopułę i odbicie nieba w wodzie, więc horyzont się zgadza.
 export const SKY_GLSL = `uniform vec3 zen, hor, sunCol, sunDir;
@@ -46,20 +47,22 @@ function waveTexture() {
 const LAYERS = [[410, 12, 7.5, 0.42], [127, -24, 4.6, 0.55], [37, 31, 2.4, 0.55], [9.7, -9, 1.2, 0.46]];
 // Średniokwadratowe nachylenie fal i pokrycie grzywaczami dla stanu morza 0–6 (przybliżenie z zależności od wiatru).
 const SLOPE = [0.012, 0.045, 0.078, 0.108, 0.135, 0.16, 0.185];
-const CAPS = [9, 9, 9, 2.55, 2.15, 1.85, 1.6];           // próg wysokości fali (w odchyleniach), od którego jest piana
+const CAPS = [9, 9, 9, 2.3, 1.8, 1.45, 1.2];           // próg wysokości fali (w odchyleniach), od którego jest piana
 
 export class Water {
   constructor(scene) {
     this.tex = waveTexture(); this.wind = 240; this.scene = scene;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cam = new THREE.PerspectiveCamera(); this.reflect = true;
-    const g = new THREE.RingGeometry(0.01, 1, 64, 40), p = g.attributes.position;    // pierścienie coraz szersze ku horyzontowi
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), f = 60000 * r ** 4 / r; p.setXYZ(i, x * f, 0, -y * f); }
+    this.field = new WaveField();
+    // pierścienie coraz szersze ku horyzontowi: odstęp punktów rośnie z odległością (ok. 3%), więc fala przy statku ma gładki kształt
+    const g = new THREE.RingGeometry(0.01, 1, 384, 300), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), f = 4 * (Math.exp(9.62 * r) - 1) / r; p.setXYZ(i, x * f, 0, -y * f); }
     g.computeBoundingSphere();
     const v = () => new THREE.Vector4();
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
-        waves: { value: this.tex }, off: { value: [v(), v(), v(), v()] }, rot: { value: [v(), v(), v(), v()] }, slope: { value: 0.08 }, caps: { value: 9 },
+        ...this.field.u, big: { value: 0 }, waves: { value: this.tex }, off: { value: [v(), v(), v(), v()] }, rot: { value: [v(), v(), v(), v()] }, slope: { value: 0.08 }, caps: { value: 9 },
         zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
         deep: { value: new THREE.Color() }, glint: { value: 1 }, day: { value: 1 },
         fogCol: { value: new THREE.Color() }, fogNear: { value: 1000 }, fogFar: { value: 15000 },
@@ -69,7 +72,8 @@ export class Water {
       vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vL; varying vec3 vW;
-void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+${WAVES_GLSL}
+void main(){ vL = position; vec4 w = modelMatrix * vec4(position + waveShift(position.xz), 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
 #include <logdepthbuf_vertex>
 }`,
       fragmentShader: `#include <common>
@@ -77,6 +81,7 @@ void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.x
 #include <logdepthbuf_pars_fragment>
 ${SKY_GLSL}
 uniform sampler2D waves, refl, shMap; uniform vec4 off[4], rot[4];                  // rot: cos, sin, 1/bok, udział
+uniform vec4 wv[${NW}]; uniform float wph[${NW}], big;                             // duże fale (waves.js); big = odwrotność odchylenia wysokości
 uniform float slope, caps, glint, day, fogNear, fogFar, reflOn, shOn; uniform vec3 deep, fogCol; uniform mat4 reflM, shM;
 varying vec3 vL, vW;
 void layer(vec4 o, vec4 r, inout vec2 s, inout float va, inout float h, float wh){
@@ -101,6 +106,13 @@ void main(){
   vec2 s = vec2(0.0); float va = 0.0, h = 0.0, dist = length(cameraPosition - vW);
   layer(off[0], rot[0], s, va, h, 0.4); layer(off[1], rot[1], s, va, h, 0.55); layer(off[2], rot[2], s, va, h, 0.73);
   float fine = 0.0; layer(off[3], rot[3], s, va, fine, 1.0);
+  // nachylenie dużych fal liczone w każdym punkcie obrazu; te zbyt drobne w oddali przechodzą w szorstkość
+  float eta = 0.0; vec2 px = fwidth(vL.xz); float foot = max(px.x, px.y);
+  for (int i = 0; i < ${NW}; i++) {
+    float k = wv[i].z, a = wv[i].w, w = 1.0 - smoothstep(0.5, 1.6, foot * k), f = k * dot(wv[i].xy, vL.xz) + wph[i], ak = a * k;
+    s -= wv[i].xy * ak * w * sin(f) / (1.0 - 0.6 * ak * cos(f)); eta += a * w * cos(f); va += 0.5 * ak * ak * (1.0 - w * w);
+  }
+  h = big > 0.0 ? 0.75 * h + 0.75 * eta * big : h;                                  // grzywacze na grzbietach
   float sig = sqrt(va * 0.5) + 0.003;
   vec3 n = normalize(vec3(-s.x, 1.0, -s.y)), v = normalize(cameraPosition - vW);
   float c = max(dot(n, v), 0.02);
@@ -113,7 +125,7 @@ void main(){
     vec3 rr = mix(fl, normalize(vec3(r.x, max(r.y - sig * 1.2, 0.002), r.z)), 0.75);
     float D = clamp(dist * 0.35, 12.0, 260.0);
     vec4 q = reflM * vec4(vW + rr * D, 1.0); vec2 uv = q.xy / q.w;
-    if (q.w > 0.0) { vec4 o = texture2D(refl, clamp(uv, 0.002, 0.998), min(4.5, sig * 34.0)); sk = sk * (1.0 - clamp(o.a, 0.0, 1.0)) + o.rgb; }
+    if (q.w > 0.0) { vec4 o = texture2D(refl, clamp(uv, 0.002, 0.998), min(4.5, sig * 34.0 + (big > 0.0 ? min(2.0, 3.2 / big) : 0.0))); sk = sk * (1.0 - clamp(o.a, 0.0, 1.0)) + o.rgb; }
   }
   float up = clamp(0.5 + 0.22 * h, 0.0, 1.4);
   vec3 col = mix(deep * (0.55 + 0.45 * sun) * (0.75 + 0.5 * up), sk, fr);
@@ -122,7 +134,8 @@ void main(){
   float sp = exp(-dot(hs, hs) / (2.0 * m)) / (6.2832 * m) * (0.02 + 0.98 * pow(1.0 - max(dot(hv, v), 0.0), 5.0)) / (4.0 * pow(hv.y, 4.0) * max(v.y, 0.08));
   col += sunCol * min(sp * glint * step(0.0, sunDir.y), 5.0) * sun;
   // grzywacze
-  float cap = smoothstep(caps, caps + 0.6, h) * smoothstep(-1.6, 1.0, fine + 0.8 * (h - caps));
+  float lace = 0.6 * (texture2D(waves, vW.xz / 5.3 + off[3].xy * 0.2).a * 2.0 - 1.0) * ${RANGE.toFixed(1)} + 0.7 * fine;      // postrzępione brzegi zamiast gładkich plam
+  float cap = smoothstep(caps, caps + 1.2, h + 0.35 * lace) * smoothstep(-0.9, 1.5, lace + 1.1 * (h - caps));
   col = mix(col, vec3(0.8, 0.85, 0.88) * day * (0.6 + 0.4 * sun), 0.85 * cap);
   col = mix(col, fogCol, smoothstep(fogNear, fogFar, dist));
   gl_FragColor = vec4(col, 1.0);
@@ -130,17 +143,19 @@ void main(){
 }`,
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; scene.add(this.mesh);
-    this.setSeaState(2); this.setWind(240);
-    this.foamU = { waves: { value: this.tex }, t: { value: 0 }, day: this.mat.uniforms.day, fogNear: this.mat.uniforms.fogNear, fogFar: this.mat.uniforms.fogFar };
+    this.foamU = { ...this.field.u, amp: { value: 0 }, waves: { value: this.tex }, t: { value: 0 }, day: this.mat.uniforms.day, fogNear: this.mat.uniforms.fogNear, fogFar: this.mat.uniforms.fogFar };
+    this.sea = 2; this.setSeaState(2); this.setWind(240);
     this.noRefl = [];                                    // obiekty pomijane w odbiciu (oprócz wody i piany)
   }
-  setSeaState(s) { s = Math.max(0, Math.min(6, Math.round(s) || 0)); this.mat.uniforms.slope.value = SLOPE[s]; this.mat.uniforms.caps.value = CAPS[s]; }
-  setWind(from) { this.wind = from; }
+  setSeaState(s) { s = Math.max(0, Math.min(6, Math.round(s) || 0)); this.mat.uniforms.slope.value = SLOPE[s]; this.mat.uniforms.caps.value = CAPS[s]; this.sea = s; this.field.set(s, this.wind); this.mat.uniforms.big.value = s >= 2 ? 4 / this.field.hs : 0; this.foamU.amp.value = this.field.hs; }
+  setWind(from) { this.wind = from; this.field.set(this.sea, from); }
+  // Własny statek na wodzie: tam, gdzie kadłub, woda podąża za nurzaniem.
+  setHull(cam, x, z, hdg, L, B, heave) { this.field.u.calmP.value.set(x - cam.position.x, z - cam.position.z, Math.sin(hdg), -Math.cos(hdg)); this.field.u.calmD.value.set(L / 2 + 4, B / 2 + 5, heave, 0); }
 
   // Położenie kafli względem kamery (dokładność nie zależy od odległości od początku układu).
   update(time, cam) {
     const u = this.mat.uniforms, to = (this.wind + 180) * D2R, X = cam.position.x, Z = cam.position.z, fr = x => x - Math.floor(x);
-    this.mesh.position.set(X, 0, Z);
+    this.mesh.position.set(X, 0, Z); this.field.update(time, X, Z);
     LAYERS.forEach(([size, da, sp, w], i) => {
       const a = to + da * D2R, c = Math.sin(a), s = -Math.cos(a), k = 1 / size;      // oś x kafla wzdłuż biegu fali; świat: x = wschód, z = południe
       const p = (X * c + Z * s) * k, q = (-X * s + Z * c) * k, m = time * sp * k;
@@ -184,13 +199,15 @@ const CLIP = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.05)];
 const FOAM_VS = `#include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec3 foam; varying vec3 vF; varying vec3 vP; varying vec2 vN;
-uniform vec2 org;
-void main(){ vF = foam; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = w.xz - org; gl_Position = projectionMatrix * viewMatrix * w;
+uniform vec2 org; uniform float amp, lift;
+${WAVES_GLSL}
+void main(){ vF = foam; vec4 w = modelMatrix * vec4(position, 1.0); w.xyz += waveShift(w.xz - cameraPosition.xz); vP = w.xyz; vN = w.xz - org; gl_Position = projectionMatrix * viewMatrix * w;
 #include <logdepthbuf_vertex>
+  vFragDepth = max(1.0, vFragDepth - lift * amp);                                    // siatka piany jest rzadsza niż wody, więc na fali leży nieco bliżej kamery
 }`;
-const foamMat = (U, body) => new THREE.ShaderMaterial({
+const foamMat = (U, lift, body) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  uniforms: { ...U, power: { value: 0 }, org: { value: new THREE.Vector2() } },
+  uniforms: { ...U, lift: { value: lift }, power: { value: 0 }, org: { value: new THREE.Vector2() } },
   vertexShader: FOAM_VS,
   fragmentShader: `#include <common>
 #include <logdepthbuf_pars_fragment>
@@ -224,7 +241,7 @@ export function hullFoam(U, { half, xa, xf, L, B }) {
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('foam', new THREE.Float32BufferAttribute(att, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, foamMat(U, `
+  const m = new THREE.Mesh(g, foamMat(U, 0.15, `
     float n = froth();
     float hug = exp(-vF.x * 9.0) * (0.55 + 0.45 * exp(-vF.y * 7.0));                 // pas przy samej burcie
     float crest = exp(-pow((vF.x - 0.82) * 6.0, 2.0)) * exp(-vF.y * 5.5) * smoothstep(0.0, 0.03, vF.y);   // grzbiet odkosu
@@ -235,12 +252,12 @@ export function hullFoam(U, { half, xa, xf, L, B }) {
 // Kilwater: wstęga wzdłuż przebytej drogi rufy, więc na zakręcie jest zakrzywiony.
 export class Wake {
   constructor(U, L, B) {
-    this.L = L; this.B = B; this.n = 56; this.ds = L * 0.11; this.pts = [];
-    const g = new THREE.BufferGeometry(), k = this.n * 2, idx = [];
+    this.L = L; this.B = B; this.n = 112; this.ds = L * 0.055; this.pts = [];
+    const g = new THREE.BufferGeometry(), k = this.n * 5, idx = [];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(k * 3), 3)); g.setAttribute('foam', new THREE.BufferAttribute(new Float32Array(k * 3), 3));
-    for (let i = 0; i + 1 < this.n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    for (let i = 0; i + 1 < this.n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; idx.push(a, a + 1, a + 5, a + 5, a + 1, a + 6); }
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, foamMat(U, `
+    this.mesh = new THREE.Mesh(g, foamMat(U, 0.5, `
       float x = abs(vF.x), s = vF.y, n = froth();
       float core = (1.0 - smoothstep(0.25, 1.0, x)) * exp(-s * 1.5), edge = exp(-pow((x - 0.8) * 6.0, 2.0)) * exp(-s * 0.7);
       a = power * (0.85 * core * smoothstep(-1.3 + 1.6 * min(s, 1.4), 1.3, n) + 0.4 * edge * smoothstep(-0.2, 1.4, n) + 0.12 * (1.0 - x * x) * exp(-s * 0.45)) * smoothstep(6.1, 4.0, s);
@@ -261,8 +278,8 @@ export class Wake {
       s += Math.hypot(qn - pn, qe - pe); pn = qn; pe = qe;
       let tn = qn - bn, te = qe - be; const l = Math.hypot(tn, te); if (l < 0.01) { tn = Math.cos(hdg); te = Math.sin(hdg); } else { tn /= l; te /= l; }
       const sl = s / this.L, w = this.B * (0.42 + 0.5 * Math.sqrt(sl));
-      for (const sg of [-1, 1]) {
-        const k = i * 2 + (sg > 0 ? 1 : 0);
+      for (let j = 0; j < 5; j++) {
+        const k = i * 5 + j, sg = j / 2 - 1;
         pa.setXYZ(k, qe - e + sg * tn * w, 0, -(qn - n) + sg * te * w); fa.setXYZ(k, sg, sl, 0);
       }
     }

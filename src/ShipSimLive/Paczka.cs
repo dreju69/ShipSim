@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
 namespace ShipSimLive;
@@ -37,8 +38,12 @@ public static class Paczka
         return free;
     }
 
-    static bool IsFree(int port)
+    // Port jest zajęty także wtedy, gdy inny program nasłuchuje na wszystkich adresach (*:5080): macOS i Linux
+    // pozwalają wtedy otworzyć localhost:5080 drugi raz, a przeglądarka trafia raz do jednego, raz do drugiego programu.
+    public static bool IsFree(int port)
     {
+        try { if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port)) return false; }
+        catch (Exception) { /* system nie podaje listy – zostaje próba otwarcia portu */ }
         try
         {
             foreach (IPAddress ip in new[] { IPAddress.Loopback, IPAddress.IPv6Loopback })

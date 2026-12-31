@@ -192,10 +192,6 @@ header.top .sub { color: var(--dim); font-size: 12px; }
 .rudsl .thumb { top: 17px; width: 8px; height: 20px; margin-left: -4px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 1px 4px rgba(0,0,0,.6); }
 .rudsl.ap .thumb { background: var(--acc); }
 .wide { height: 92px; }
-.rudbtn { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 4px; }
-.rudbtn button { padding: 3px 0; font-size: 11px; }
-.rudbtn button[data-r^="-"] { background: #3a1d22; border-color: #6b2d35; }
-.rudbtn button:not([data-r^="-"]) { background: #173526; border-color: #2a5c41; }
 .rpm { text-align: center; font-size: 11px; color: var(--dim); }
 .rpm b { color: var(--stbd); font: 600 18px ui-monospace, Menlo, monospace; }
 .apset { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr 1fr; gap: 2px; margin-top: 4px; }
@@ -255,3 +251,26 @@ dialog h2 { margin-top: 0; }
   .win .rad-ctl { grid-template-columns: repeat(5, 1fr); }
   .win .rad-sliders { flex-direction: row; }
 }
+
+/* ---------------------------------------------------------------- planowanie trasy */
+#chart.plan { cursor: copy; }
+#routePanel { position: absolute; top: 44px; left: 8px; z-index: 7; width: 262px; max-height: calc(100% - 72px); overflow-y: auto; background: var(--float);
+  border: 1px solid var(--btnline); border-radius: 10px; padding: 8px 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 12px; }
+.rt-head, .rt-btns { display: flex; gap: 4px; align-items: center; }
+.rt-head { letter-spacing: .1em; color: var(--dim); }
+.rt-head button, .rt-btns button { padding: 3px 8px; font-size: 12px; }
+.rt-btns { margin: 6px 0; }
+#routePanel .note { margin: 5px 0; }
+#routePanel .note:empty { display: none; }
+#routePanel .rt-warn { color: #ffb27a; }
+.rt-tab { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Menlo, monospace; }
+.rt-tab th { color: var(--mute); font-weight: 400; }
+.rt-tab th, .rt-tab td { text-align: right; padding: 1px 3px; }
+.rt-tab td { border-top: 1px solid var(--line); }
+.rt-tab tr.act td { color: var(--acc); font-weight: 700; }
+.rt-tab td button { padding: 0 6px; }
+.rt-rad { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; }
+.rt-rad input { width: 76px; margin: 0; }
+.rt-track { width: 100%; font-weight: 600; margin-top: 4px; }
+.rad-tgt button { padding: 0 5px; font: inherit; }
+.rad-tgt tr.nm td { border-top: 0; padding-top: 0; text-align: left; color: var(--dim); }

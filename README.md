@@ -37,7 +37,8 @@ Wynik kontroli z chwili publikacji: [docs/raport_kontrolny.txt](docs/raport_kont
 - wiatr, prąd jednorodny i płytka woda o stałej głębokości,
 - ruch wstecz (model zastępczy – oddaje kierunki zjawisk, nie liczby),
 - nagrywanie prób do CSV i ich analiza: wysunięcie, średnica taktyczna, tor na mapie, wykresy,
-- inne statki, radar ze śledzeniem celów (CPA/TCPA), pora dnia, mgła i stan morza jako obraz,
+- planowanie trasy na mapie (punkty zwrotu, kursy, odległości) i track control: autopilot prowadzi statek po trasie,
+- inne statki, radar ze śledzeniem statków, pław i punktów na lądzie (CPA/TCPA), pora dnia, mgła, deszcz i fale jako obraz,
 - radar i mapa w osobnych, skalowalnych oknach: praca na jednym, dwóch albo trzech monitorach,
 - obracający się model 3D wybranego statku na ekranie startowym (uproszczony, z wymiarów statku).
 
@@ -67,6 +68,7 @@ Pełny opis modelu: [docs/opis_techniczny.md](docs/opis_techniczny.md).
 
     src/ShipSim.Core     model matematyczny: kadłub, śruba, ster, wiatr, prąd, płytka woda, całkowanie RK4
     src/ShipSimLive      serwer lokalny, interfejs (wwwroot), dane statków, nagrania, kontrole
+    narzedzia            skrypt pobierający znaki nawigacyjne z OpenStreetMap
     paczki               budowanie i sprawdzanie paczek do pobrania
     docs                 opis techniczny i raport kontrolny
 
@@ -76,4 +78,4 @@ Wykaz bibliotek, serwisów mapowych i publikacji: [THIRD_PARTY.md](THIRD_PARTY.m
 
 ## Licencja
 
-Kod ShipSim: [MIT](LICENSE), © 2026 Andrzej Bąk. Zasoby innych autorów zachowują własne licencje (patrz wyżej).
+Kod ShipSim: [MIT](LICENSE), © 2026 Andrzej Bąk. Plik znaków nawigacyjnych `wwwroot/dane/znaki_pl.json` to dane OpenStreetMap na licencji ODbL. Zasoby innych autorów zachowują własne licencje (patrz wyżej).

@@ -1,15 +1,17 @@
 Symulator manewrowy statku na modelu MMG, z mostkiem w przeglądarce. Nie trzeba instalować .NET.
 
-**Zmiany w 2.0.1** (widok 3D z mostka)
+**Zmiany w 2.0.2**
 
-- **Statki obce wyglądają jak statki.** Kontenerowiec, masowiec z żurawiami, zbiornikowiec, prom, drobnicowiec, kuter rybacki i holownik mają własne kadłuby, nadbudówki i wyposażenie, różne barwy oraz nazwę na burcie (holownik bez nazwy).
-- **Cienie** słońca na statkach, na wodzie i na lądzie.
-- **Woda.** Nowe fale zależne od stanu morza i kierunku wiatru, odblask słońca, grzywacze od stanu morza 3, piana przy burtach i kilwater zakrzywiony na zakręcie.
-- **Odbicia** statków, brzegu i świateł w wodzie.
-- Światła nawigacyjne statków obcych widać tylko w ich sektorach, więc nocą można z nich odczytać, jak statek płynie.
-- Jeśli karta graficzna nie nadąża, program sam wyłącza najpierw odbicia, a potem cienie.
+- **Planowanie trasy.** Przycisk „Trasa” na mapie: kliknięcia stawiają punkty zwrotu połączone linią, a każdy odcinek ma opisany kurs i odległość. Punkt można przeciągnąć, wstawić w środku trasy albo usunąć.
+- **Track control.** „Płyń po trasie (TRACK)” albo klawisz T: autopilot sam prowadzi statek po trasie, wchodzi w zwrot z wyprzedzeniem i poprawia znos od wiatru i prądu. Prędkość nadal ustawia się telegrafem. Ruch sterem lub zmiana kursu wyłącza ten tryb.
+- **Pławy, stawy i latarnie polskich akwenów są w programie** (dane OpenStreetMap), więc radar i widok 3D mają je od razu, bez czekania na serwer.
+- **Radar śledzi też pławy, stawy i latarnie**, a przycisk „PKT LĄD” stawia punkt odniesienia na brzegu z namiarem, odległością, CPA i TCPA.
+- **Deszcz i ulewa w widoku 3D:** smugi, krople na szybie mostka, ciemniejsze niebo i gorsza widzialność.
+- **Prawdziwe, wypukłe fale** rosnące ze stanem morza, więcej piany i mocniejsze kołysanie, zależne od wielkości statku.
+- Program nie otwiera się już na porcie 5080, gdy zajmuje go inny program.
+- Napis podczas nagrywania to teraz „Zapis”. Usunięto dawny widok klasyczny.
 
-Fizyka ruchu statku się nie zmieniła. Radar i mapa w osobnych oknach działają jak w 2.0.0.
+Fizyka ruchu statku się nie zmieniła. Track control nie sprawdza lądu, głębokości ani innych statków na trasie.
 
 **Który plik pobrać** (lista „Assets” poniżej)
 

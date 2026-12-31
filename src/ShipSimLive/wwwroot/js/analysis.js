@@ -230,7 +230,7 @@ async function loadList() {
   const key = JSON.stringify([list, recording]);
   if (key === listKey) return;                     // bez zmian: podmiana przycisków w trakcie kliknięcia gubi kliknięcie
   listKey = key;
-  host.innerHTML = (recording ? '<div class="note">Trwa nagrywanie. Pojawi się tu po kliknięciu „Zapisz” na mostku.</div>' : '')
+  host.innerHTML = (recording ? '<div class="note">Trwa nagrywanie. Pojawi się tu po kliknięciu „Zapis” na mostku.</div>' : '')
     + (list.length || recording ? '' : '<div class="note">Brak nagrań. Nagrywanie włącza przycisk REC na mostku; ten sam przycisk kończy je i zapisuje.</div>');
   for (const r of list) {
     const b = document.createElement('button'); b.dataset.file = r.file;

@@ -102,10 +102,12 @@
         <button id="zIn">+</button><button id="zOut">−</button>
         <button id="orient" title="Orientacja mapy">Północ ↑</button>
         <button id="followBtn" class="on">Śledź</button>
+        <button id="routeBtn" title="Planowanie trasy i track control">Trasa</button>
         <span id="layersBridge"></span>
         <label><input type="checkbox" id="predOn" checked> prognoza</label>
         <button data-win="toggle">⧉ Osobne okno</button><button data-win="full" class="only-win" title="Pełny ekran">⛶</button>
       </div>
+      <div id="routePanel" hidden></div>
       <div class="cursor" id="cursorInfo"></div>
     </div>
     <canvas id="relwind" title="Wiatr pozorny (strzałka) i rzeczywisty (kółko)"></canvas>
@@ -197,10 +199,10 @@
     <details class="panel">
       <summary><h3>NAGRYWANIE</h3></summary>
       <div class="envrow"><span>Nazwa</span><input type="text" id="recName" value="proba" style="flex:1"></div>
-      <p class="note" id="recInfo">REC włącza nagrywanie, „Zapisz” je kończy. Wyniki: <a href="analiza.html" target="_blank">Analiza nagrań</a>.</p>
+      <p class="note" id="recInfo">REC włącza nagrywanie, „Zapis” je kończy. Wyniki: <a href="analiza.html" target="_blank">Analiza nagrań</a>.</p>
       <p class="note">Folder nagrań: <span class="recDir">„nagrania”</span>. <span class="recNote"></span></p>
     </details>
-    <p class="note keys">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1°, spacja pauza, 1/2/3 widok, R radar, B lornetka</p>
+    <p class="note keys">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, T track control, [ ] kurs AP ±1°, spacja pauza, 1/2/3 widok, R radar, B lornetka</p>
   </aside>
 </div>
 
@@ -209,11 +211,12 @@
   <p><b>Co jest liczone:</b> ruch własnego statku – model MMG (kadłub, śruba, ster, maszyna sterowa, napęd, wiatr, prąd jednorodny i płytka woda o stałej głębokości; dla kontenerowca 150 m także przechył, przegłębienie i nurzanie) w programie C#, krok 0,1 s. Interfejs tylko wysyła nastawy i rysuje.</p>
   <p><b>Co jest tylko obrazem:</b> mapa (OpenStreetMap przekolorowana na barwy ENC, bez głębokości), znaki nawigacyjne (OpenSeaMap / OpenStreetMap), ruch innych statków (stała prędkość, omijanie lądu), fale i kołysanie w 3D, zakłócenia radaru. Głębokość jest jedna dla całego akwenu (wpisana w ustawieniach), nie z mapy. Model nie zna efektu brzegu ani holowników.</p>
   <p><b>Ląd:</b> maska lądu powstaje z kolorów mapy OSM. Kontakt kadłuba z lądem jest sygnalizowany, ale statek się nie zatrzymuje. Mosty nad wodą mogą dać fałszywy alarm.</p>
-  <p><b>Radar:</b> kliknij echo statku, aby śledzić je ARPA (wektor po ok. 30 s). EBL i VRM: kliknij przycisk, potem przeciągnij po ekranie radaru. Kółko myszy zmienia zakres.</p>
+  <p><b>Radar:</b> kliknij echo statku, pławy, stawy albo latarni, aby śledzić je ARPA (wektor po ok. 30 s). Znaki mają symbol rombu i nie wywołują alarmu CPA. Przycisk „PKT LĄD” i kliknięcie na radarze stawia nieruchomy punkt odniesienia (np. cypel, główka falochronu) z namiarem, odległością, CPA i TCPA. × w tabeli usuwa jeden cel, CLR wszystkie. EBL i VRM: kliknij przycisk, potem przeciągnij po ekranie radaru. Kółko myszy zmienia zakres.</p>
+  <p><b>Trasa i track control:</b> na mapie kliknij „Trasa” i wskazuj kolejne punkty zwrotu. Każdy odcinek ma opis: kurs rzeczywisty i odległość w milach morskich. „Płyń po trasie (TRACK)” oddaje statek autopilotowi: płynie on po odcinkach, wchodzi w zwrot z wyprzedzeniem po łuku o podanym promieniu i poprawia znos od wiatru i prądu. Włączony przed trasą albo daleko od niej najpierw płynie wprost do najbliższego następnego punktu. Prędkości nie zmienia. Każda nastawa steru lub kursu wyłącza TRACK, a za ostatnim punktem autopilot trzyma kurs. Trasa nie jest sprawdzana pod kątem lądu, głębokości ani innych statków.</p>
   <p><b>Osobne okna:</b> przycisk „⧉ Osobne okno” na radarze i na mapie przenosi je do własnego okna, które można przeciągnąć na inny monitor i powiększyć (⛶ = pełny ekran). Przy przeniesionej mapie w oknie głównym zostaje widok 3D z panelem sterowania. Zamknięcie okna przywraca radar albo mapę na miejsce. Okno główne musi pozostać otwarte. Klawisze działają w każdym oknie.</p>
   <p><b>Widok 3D:</b> przeciągnij, aby rozejrzeć się; kółko zmienia pole widzenia; dwuklik wraca do kierunku widoku. „Z zewnątrz”: przeciąganie obraca, kółko przybliża.</p>
-  <p><b>Sieć:</b> mapa, ląd w 3D, echa lądu i pławy pobierają dane z serwerów OpenStreetMap, OpenSeaMap i Overpass, więc potrzebny jest dostęp do internetu.</p>
-  <p class="note">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, [ ] kurs AP ±1° (z Shift ±5°), spacja pauza, 1/2/3 widok, R radar, B lornetka.</p>
+  <p><b>Sieć:</b> mapa, ląd w 3D i echa lądu pobierają dane z serwerów OpenStreetMap i OpenSeaMap, więc potrzebny jest dostęp do internetu. Pławy, stawy i latarnie na polskich akwenach są w programie (dane OpenStreetMap, © autorzy, licencja ODbL); poza nimi pobiera je serwer Overpass.</p>
+  <p class="note">Klawisze: ←/→ ster 5° (z Shift 1°), 0 ster prosto, ↑/↓ telegraf, A autopilot, T track control, [ ] kurs AP ±1° (z Shift ±5°), spacja pauza, 1/2/3 widok, R radar, B lornetka.</p>
   <form method="dialog"><button class="btn primary">Zamknij</button></form>
 </dialog>
 

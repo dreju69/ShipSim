@@ -11,6 +11,7 @@ import { marks, onMarks } from './seamarks.js';
 import { traffic } from './traffic.js';
 import { buildShipModel, disposeModel, mergeModel } from './shipmodels.js';
 import { buildTrafficModel } from './trafficmodels.js';
+import { Rain } from './rain.js';
 import { Water, Wake, hullFoam, anchor, SKY_GLSL } from './water.js';
 
 // day: jasność piany i grzywaczy; deep: barwa światła wychodzącego z wody (liniowo)
@@ -49,13 +50,13 @@ export class View3D {
     this.orbit = { yaw: 220 * D2R, pitch: 18 * D2R, dist: 900 };
     this.tod = 'day'; this.visKm = 15; this.seaState = 2;
     this.t0 = performance.now();
-    this.#sky(); this.water = new Water(this.scene); this.#lights();
+    this.#sky(); this.water = new Water(this.scene); this.rainFx = new Rain(this.scene); this.rain = 0; this.#lights();
     this.land = { near: null, far: null, cn: 1e9, ce: 1e9, dirty: true, lastBuild: 0 };
     this.buoys = new THREE.Group(); this.scene.add(this.buoys); this.buoyFor = new Map();
     this.others = new Map();
     this.glow = this.#glowTex();
     onTile(() => { this.land.dirty = true; });
-    onMarks(() => this.#syncBuoys());
+    onMarks(() => { this.buoyT = 0; });
     this.#mouse();
     this.setTimeOfDay('day');
   }
@@ -100,21 +101,29 @@ export class View3D {
     this.lightsOn = T.lights;
     this.setVisibility(this.visKm);
   }
+  // Deszcz (0 = brak, 0,4 = deszcz, 0,8 = ulewa): zachmurzenie, gorsza widzialność, smugi i krople na szybie.
+  setRain(r) { this.rain = r; this.rainFx.set(r); this.setVisibility(this.visKm); }
   setVisibility(km) {
     this.visKm = km;
-    const T = TOD[this.tod], fogC = new THREE.Color(T.hor);
-    if (km < 4) fogC.lerp(new THREE.Color(this.tod === 'night' ? 0x101418 : 0xb8bec4), 0.7);
+    const T = TOD[this.tod], heavy = this.rain > 0.6, wet = this.rain > 0;
+    if (wet) km = Math.min(km, heavy ? 1.8 : 5);
+    const cloud = wet ? { day: [0x929da6, 0x66717a], dusk: [0x5b5a63, 0x3a3e47], night: [0x0b0f15, 0x07090d] }[this.tod][heavy ? 1 : 0] : this.tod === 'night' ? 0x101418 : 0xb8bec4;
+    const over = wet ? (heavy ? 0.97 : 0.85) : km < 4 ? 0.7 : 0;                                    // zakrycie nieba chmurą albo mgłą
+    const fogC = new THREE.Color(T.hor).lerp(new THREE.Color(cloud), over), U = this.skyMat.uniforms, wu = this.water.mat.uniforms;
     this.scene.fog.color.copy(fogC); this.scene.fog.near = km * 80; this.scene.fog.far = km * 1000;
-    const wu = this.water.mat.uniforms; wu.fogCol.value.copy(fogC); wu.fogNear.value = km * 80; wu.fogFar.value = km * 1000;
-    if (km < 4) { this.skyMat.uniforms.hor.value.copy(fogC); this.skyMat.uniforms.zen.value.copy(fogC).lerp(new THREE.Color(T.zen), 0.35); }
-    else { this.skyMat.uniforms.hor.value.setHex(T.hor); this.skyMat.uniforms.zen.value.setHex(T.zen); }
-    wu.hor.value.copy(this.skyMat.uniforms.hor.value); wu.zen.value.copy(this.skyMat.uniforms.zen.value);
-    // we mgle słońce jest rozproszone: słabsze cienie, brak ostrego odblasku i tarczy
-    const clear = km < 4 ? Math.max(0.1, km / 4) ** 1.5 : 1;
-    this.sunL.intensity = T.sunI * clear; this.hemi.intensity = T.hemi * (1 + 0.5 * (1 - clear)); wu.glint.value = T.glint * clear; this.skyMat.uniforms.disc.value = km < 4 ? 0 : T.sunDisc;
+    wu.fogCol.value.copy(fogC); wu.fogNear.value = km * 80; wu.fogFar.value = km * 1000;
+    if (over) { U.hor.value.copy(fogC); U.zen.value.copy(fogC).lerp(new THREE.Color(T.zen), wet ? 0.06 : 0.35); if (wet) U.zen.value.multiplyScalar(0.72); }
+    else { U.hor.value.setHex(T.hor); U.zen.value.setHex(T.zen); }
+    wu.hor.value.copy(U.hor.value); wu.zen.value.copy(U.zen.value);
+    // we mgle i pod chmurami słońce jest rozproszone: słabsze cienie, brak ostrego odblasku i tarczy
+    const clear = wet ? (heavy ? 0.02 : 0.08) : km < 4 ? Math.max(0.1, km / 4) ** 1.5 : 1;
+    U.sunCol.value.setHex(T.sun).multiplyScalar((this.tod === 'night' ? 0.02 : 1) * (wet ? 0.05 : 1)); wu.sunCol.value.copy(U.sunCol.value);
+    this.sunL.intensity = T.sunI * clear; this.hemi.intensity = T.hemi * (1 + 0.5 * (1 - clear)) * (heavy ? 0.6 : wet ? 0.8 : 1);
+    wu.glint.value = T.glint * clear; wu.day.value = T.day * (heavy ? 0.6 : wet ? 0.78 : 1); U.disc.value = over ? 0 : T.sunDisc;
+    this.rainFx.light(fogC, this.tod);
   }
   setSeaState(s) { this.seaState = s; this.water.setSeaState(s); }
-  setWind(from) { this.water.setWind(from); }                              // kierunek biegu fal
+  setWind(from, kn = 0) { this.water.setWind(from); this.rainFx.wind(from, kn); }                              // kierunek biegu fal
 
   #glowTex() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -285,27 +294,39 @@ export class View3D {
   }
 
   // ------------------------------------------------------------ pławy
-  #syncBuoys() {
+  // Bryły mają tylko znaki w promieniu 20 km: plik polskich akwenów zawiera ich tysiące.
+  #syncBuoys(own) {
+    this.buoyT = performance.now();
+    const keep = new Set();
     for (const m of marks) {
-      if (this.buoyFor.has(m.id) || m.n == null) continue;
+      if (m.n == null || Math.hypot(m.n - own.n, m.e - own.e) > 20000) continue;
+      keep.add(m.id);
+      if (this.buoyFor.has(m.id)) continue;
       const g = buoyMesh(m, this);
-      g.position.set(m.e, 0, -m.n);
+      g.position.set(m.e, 0, -m.n); g.userData.floats = m.kind === 'buoy';
       this.buoys.add(g); this.buoyFor.set(m.id, g);
     }
+    for (const [id, g] of this.buoyFor) if (!keep.has(id)) { this.buoys.remove(g); disposeModel(g); this.buoyFor.delete(id); }
   }
-  reprojectBuoys() { for (const m of marks) { const g = this.buoyFor.get(m.id); if (g) g.position.set(m.e, 0, -m.n); } }
+  #floatBuoys(own) {
+    for (const g of this.buoyFor.values()) {
+      if (!g.userData.floats || Math.abs(g.position.x - own.e) + Math.abs(g.position.z + own.n) > 4000) continue;
+      const [y, sx, sz] = this.water.field.at(g.position.x, g.position.z);
+      g.position.y = Math.max(-2, y); g.rotation.z = sx * 0.8; g.rotation.x = -sz * 0.8;
+    }
+  }
+  resetBuoys() { for (const g of this.buoyFor.values()) { this.buoys.remove(g); disposeModel(g); } this.buoyFor.clear(); this.buoyT = 0; }   // nowy początek układu
 
   // ------------------------------------------------------------ inne statki
-  #syncTraffic(time) {
-    const seen = new Set(), cam = this.camera.position, ss = this.seaState;
+  #syncTraffic(dt) {
+    const seen = new Set(), cam = this.camera.position;
     for (const s of traffic.ships) {
       let g = this.others.get(s);
       if (!g) { g = otherShip(s, this); this.#addWater(g, s.L, s.B, g.userData.wl); this.scene.add(g); this.others.set(s, g); }
       // kołysanie na fali: małe jednostki mocniej i szybciej (tylko obraz)
-      const { body, rise, lamps } = g.userData, k = Math.min(1, 45 / s.L), ph = s.mmsi % 100, w = 2 * Math.PI / (4 + s.L / 22);
+      const { body, rise, lamps } = g.userData, m = this.water.field.ship(g.userData.sway ||= {}, s.e, -s.n, s.hdg * D2R, s.L, s.B, s.sog * KN, dt);
       g.position.set(s.e, 0, -s.n); g.rotation.y = -s.hdg * D2R;
-      body.position.y = rise + Math.sin(time * w * 0.8 + ph) * 0.13 * ss * k;
-      body.rotation.z = (Math.sin(time * w + ph) * (0.2 + 1.1 * k) * ss + s.rot * 0.03) * D2R; body.rotation.x = Math.sin(time * w * 1.3 + ph * 2) * (0.05 + 0.55 * k) * ss * D2R;
+      body.position.y = rise + m.heave; body.rotation.z = m.roll + s.rot * 0.03 * D2R; body.rotation.x = m.pitch;
       this.#moveWater(g, s.n, s.e, s.hdg, s.sog * KN);
       // sektory świateł: namiar kamery względem dziobu statku
       const rb = wrap180d(Math.atan2(cam.x - s.e, -cam.z - s.n) * R2D - s.hdg);
@@ -361,18 +382,21 @@ export class View3D {
     // statek: przechył, przegłębienie i nurzanie z modelu 6 DOF (0 dla statków 3 DOF) + kołysanie na fali (tylko obraz)
     const ak = 0.15;                                       // wygładzenie między odczytami stanu (10 na sekundę)
     for (const k of ['roll', 'pitch', 'heave']) this[k + '6'] = (this[k + '6'] || 0) + ak * ((own[k] || 0) - (this[k + '6'] || 0));
-    const ss = this.seaState, g = this.own;
-    g.position.set(own.e, Math.sin(time * 0.5) * 0.05 * ss - this.heave6, -own.n);
+    const g = this.own, dt = Math.min(0.2, time - (this.lastTime ?? time)), D = this.ownDims, F = this.water.field; this.lastTime = time;
+    F.t = time;
+    const sway = F.ship(g.userData.sway ||= {}, own.e, -own.n, own.hdg * D2R, D.L, D.B, this.ownV, dt);
+    g.position.set(own.e, sway.heave - this.heave6, -own.n);
     g.rotation.y = -own.hdg * D2R;
-    g.rotation.z = Math.sin(time * 2 * Math.PI / 11) * 0.25 * ss * D2R - this.roll6 * D2R;
-    g.rotation.x = Math.sin(time * 2 * Math.PI / 7.5 + 1) * 0.08 * ss * D2R + this.pitch6 * D2R;
+    g.rotation.z = sway.roll - this.roll6 * D2R;
+    g.rotation.x = sway.pitch + this.pitch6 * D2R;
     g.updateMatrixWorld();
     // prędkość do piany i kilwateru: z przesunięcia w czasie symulacji (w pauzie zostaje ostatnia)
     const q = this.ownP; if (q && own.t < q.t) { g.userData.wake.pts.length = 0; this.ownV = 0; }     // nowy przebieg
     if (!q || own.t < q.t || own.t - q.t > 0.5) { if (q && own.t > q.t && own.t - q.t < 30) this.ownV = Math.hypot(own.n - q.n, own.e - q.e) / (own.t - q.t); this.ownP = { n: own.n, e: own.e, t: own.t }; }
     this.#moveWater(g, own.n, own.e, own.hdg, this.ownV);
 
-    this.#syncTraffic(time);
+    if (performance.now() - (this.buoyT || -1e9) > 5000) this.#syncBuoys(own);
+    this.#syncTraffic(dt); this.#floatBuoys(own);
     // światła: pławy błyskają wg okresu, widoczne o zmierzchu i w nocy (w dzień słabo)
     const li = this.lightsOn;
     this.scene.traverse(o => {
@@ -409,7 +433,8 @@ export class View3D {
     const cam = this.camera, R = this.renderer, now = performance.now();
     cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.sky.position.copy(cam.position);
-    this.water.update(time, cam);
+    this.water.update(time, cam); this.water.setHull(cam, own.e, -own.n, own.hdg * D2R, this.ownDims.L, this.ownDims.B, this.own.position.y);
+    this.rainFx.update(time, cam);
     const sun = this.quality > 0 && this.sunDir.y > 0 && this.sunL.intensity > 0.1;
     this.#shadowBox(this.sunL, own, Math.max(190, this.ownDims.L * 0.62), 0.28); this.sunL.shadow.intensity = this.farL.shadow.intensity = sun ? 1 : 0;
     this.sunL.shadow.needsUpdate = sun;
@@ -420,6 +445,7 @@ export class View3D {
     this.water.renderReflection(R, this.scene, cam, Math.max(2, Math.round(W * pr)), Math.max(2, Math.round(H * pr)));
     this.water.shadowFrom(this.sunL, sun);
     R.render(this.scene, cam);
+    if (this.view === 'ahead') this.rainFx.glass(R, time);
     this.#watchSpeed(now);
   }
 

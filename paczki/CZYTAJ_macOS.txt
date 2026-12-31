@@ -19,7 +19,7 @@ kliknij dwukrotnie ShipSim jeszcze raz – otworzy się ponownie.
 Nie trzeba instalować .NET. Mapa wymaga internetu.
 
 NAGRANIA
-Przycisk REC na mostku włącza nagrywanie, a „Zapisz” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
+Przycisk REC na mostku włącza nagrywanie, a „Zapis” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
 zmiana statku i „Zakończ program” też zapisują nagranie. Odtwarza się je na stronie „Analiza nagrań”.
 Pliki trafiają do folderu „nagrania” obok ShipSim. Jeśli ShipSim leży na Biurku, w Dokumentach lub Pobranych,
 macOS zapyta o zgodę na dostęp do tego folderu – wybierz „Pozwól”. Gdy zgody nie ma, folder jest tylko do odczytu

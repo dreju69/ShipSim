@@ -37,6 +37,7 @@ if (packDir != null)
     if (already) { Paczka.OpenBrowser($"http://localhost:{port}"); return; }
     if (port == 0) { Paczka.Fail($"Porty {Paczka.Port}–{Paczka.Port + 9} są zajęte przez inne programy."); return; }
 }
+else if (!Paczka.IsFree(port)) { Paczka.Fail($"Port {port} jest zajęty przez inny program (albo drugi ShipSim)."); return; }
 
 string autoSaved = "", autoSaveError = "";
 RecStore recs = packDir == null ? RecStore.Single(Path.Combine(dataDir, "nagrania")) : RecStore.ForPackage();
@@ -120,7 +121,9 @@ app.MapGet("/api/state", () =>
             SimWorld.PendingEnv.Depth, SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth / SimWorld.P.D : 0.0,
             SimWorld.Env.Depth > 0 ? SimWorld.Env.Depth - SimWorld.P.D : 0.0,
             ShallowWater.FrH(stw * Engine.KnToMs, SimWorld.Env.Depth), ShallowWater.FrHLimit,
-            r.Phi / Deg, r.Theta / Deg, r.Z);
+            r.Phi / Deg, r.Theta / Deg, r.Z,
+            new TrackDto(TrackControl.On, TrackControl.Direct, TrackControl.Turning, TrackControl.NextWp, TrackControl.Xte, TrackControl.ToWp, TrackControl.ToTurn,
+                         TrackControl.Remaining, TrialFile.Deg360(TrackControl.LegCourse), TrackControl.Note, TrackControl.NoteId));
     }
 });
 
@@ -153,6 +156,7 @@ app.MapPost("/api/orders", (OrdersIn o) =>
 {
     lock (SimWorld.Lock)
     {
+        if (o.Mode != null || o.RudderDeg != null || o.HeadingDeg != null) TrackControl.On = false;   // nastawa ręczna ma pierwszeństwo
         if (o.Mode != null) SimWorld.PendingOrd.Mode = o.Mode.Value == 1 ? 1 : 0;
         if (o.RudderDeg != null) SimWorld.PendingOrd.Rudder = Math.Clamp(o.RudderDeg.Value, -35, 35) * Deg;
         if (o.HeadingDeg != null) SimWorld.PendingOrd.Heading = o.HeadingDeg.Value * Deg;
@@ -166,6 +170,53 @@ app.MapPost("/api/orders", (OrdersIn o) =>
     }
     return Results.Ok();
 });
+
+// Geometria trasy (bez zmiany stanu): kursy i odległości odcinków, łuki zwrotów i droga do narysowania na mapie.
+app.MapPost("/api/route/plan", (RouteIn r) =>
+{
+    try
+    {
+        List<RoutePoint> pts = RoutePoints(r, out double radius);
+        List<RouteSeg> path = RoutePath.Build(pts, radius, out RouteWp[] wps);
+        double lpp; lock (SimWorld.Lock) lpp = SimWorld.P.Lpp;
+        List<double[]> line = new List<double[]>();
+        foreach (RouteSeg g in path)
+        {
+            int m = g.R == 0.0 ? 1 : Math.Max(2, (int)Math.Ceiling(Math.Abs(g.Len / g.R) / (3 * Deg)));
+            for (int i = 0; i <= m; i++) { RoutePoint q = g.At(g.Len * i / m); line.Add(new[] { q.N, q.E }); }
+        }
+        return Results.Ok(new
+        {
+            path = line,
+            wps = wps.Select(w => new { course = TrialFile.Deg360(w.Course), dist = w.Dist, radius = w.Radius, turn = w.Turn / Deg,
+                                        tight = Math.Abs(w.Turn) > 5 * Deg && w.Radius < TrackControl.TightLengths * lpp - 1 })
+        });
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+// Track control: włączenie (także zmiana trasy w trakcie) i wyłączenie z utrzymaniem bieżącego kursu.
+app.MapPost("/api/track", (RouteIn r) =>
+{
+    lock (SimWorld.Lock)
+    {
+        try
+        {
+            if (r.On == true) TrackControl.Engage(RoutePoints(r, out double radius), radius);
+            else if (TrackControl.On) TrackControl.Release(SimWorld.S.Psi);
+            return Results.Ok(new { on = TrackControl.On });
+        }
+        catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    }
+});
+
+static List<RoutePoint> RoutePoints(RouteIn r, out double radius)
+{
+    if (r.Points == null || r.Points.Length < 2) throw new ArgumentException("Trasa musi mieć co najmniej 2 punkty.");
+    if (r.Points.Length > 200 || r.Points.Any(q => q == null || q.Length != 2 || Math.Abs(q[0]) > 1e7 || Math.Abs(q[1]) > 1e7)) throw new ArgumentException("Niepoprawna trasa.");
+    radius = Math.Clamp(r.RadiusM ?? 1000, 50, 20000);
+    return r.Points.Select(q => new RoutePoint(q[0], q[1])).ToList();
+}
 
 app.MapPost("/api/env", (EnvIn e) =>
 {
@@ -364,7 +415,11 @@ record StateDto(double T, bool Running, double TimeScale,
     double WindKn, double WindDir, double CurrentKn, double CurrentDir,
     bool Recording, string RecName, int RecRows, bool LowSpeed,
     double DepthM, double HOverT, double UkcM, double FrH, double FrHLimit,
-    double RollDeg, double PitchDeg, double HeaveM);   // przechył + na prawą, przegłębienie + dziób w górę, z + w dół
+    double RollDeg, double PitchDeg, double HeaveM,    // przechył + na prawą, przegłębienie + dziób w górę, z + w dół
+    TrackDto Track);
+// NextWp – numer punktu od 0; Xte + w prawo od trasy; ToTurn – droga do rozpoczęcia zwrotu, -1 = brak
+record TrackDto(bool On, bool Direct, bool Turning, int NextWp, double Xte, double ToWp, double ToTurn, double Remaining, double LegCourse, string Note, int NoteId);
+record RouteIn(bool? On, double[][]? Points, double? RadiusM);   // punkty [północ, wschód] w metrach
 record OrdersIn(int? Mode, double? RudderDeg, double? HeadingDeg, double? ApLimitDeg, double? SpeedKn);
 record EnvIn(double? WindKn, double? WindDirDeg, double? CurrentKn, double? CurrentDirDeg, double? DepthM);
 record SimIn(bool? Running, double? TimeScale);

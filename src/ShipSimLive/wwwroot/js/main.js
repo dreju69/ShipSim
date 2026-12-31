@@ -4,7 +4,7 @@
 import { setOrigin, geo, toLL, toNE, D2R, R2D, KN, NM, wrap360, wrap180, fx, hms, fmtLat, fmtLon } from './geo.js';
 import { ensureMask, maskNE, maskLL, CLS, tilesOk, tilesErr } from './tiles.js';
 import * as tiles from './tiles.js';
-import { ensureMarks, reproject, status as smStatus } from './seamarks.js';
+import { ensureMarks, reproject } from './seamarks.js';
 import * as sm from './seamarks.js';
 import { sim, post, initApp, loadShip, startPolling, onState, pose, orders, env, run, keepPolling } from './sim.js';
 import { traffic, setupTraffic, updateTraffic, velNE } from './traffic.js';
@@ -12,6 +12,7 @@ import { Chart, predict } from './chart.js';
 import { Radar } from './radar.js';
 import { View3D } from './view3d.js';
 import { ShipPreview } from './shippreview.js';
+import { RoutePlanner } from './route.js';
 import * as G from './instruments.js';
 import { layerPicker, encForTimeOfDay } from './layers.js';
 import { definePanel, isOut, focusPanel, setWindowKeys, setIdle, setOnBlocked, checkClosed, publishWindows } from './windows.js';
@@ -38,7 +39,7 @@ const saveCfg = () => localStorage.setItem('shipsim.cfg', JSON.stringify(cfg));
 let runInfo = JSON.parse(localStorage.getItem('shipsim.run') || 'null');
 
 let mode = 'setup', viewMode = 'split', radarOn = true;
-let setupChart, chart, radar, v3d, preview;
+let setupChart, chart, radar, v3d, preview, route;
 let trail = [], trailT = -1;
 let telIdx = 5;
 
@@ -201,13 +202,15 @@ async function resumeRun() {
 
 function enterSim(fresh) {
   setOrigin(runInfo.lat0, runInfo.lon0);
-  reproject(); v3d.reprojectBuoys();
+  reproject(); v3d.resetBuoys();
   setupTraffic(runInfo.trN, runInfo.seed);
+  if (fresh) radar.reset();
   radar.seaState = cfg.sea; radar.rainAmt = cfg.rain;
-  v3d.setTimeOfDay(cfg.tod); v3d.setVisibility(cfg.vis); v3d.setSeaState(cfg.sea); v3d.setWind(cfg.wDir);
+  v3d.setTimeOfDay(cfg.tod); v3d.setRain(cfg.rain); v3d.setVisibility(cfg.vis); v3d.setSeaState(cfg.sea); v3d.setWind(cfg.wDir, cfg.wKn);
   v3d.buildOwnShip(sim.ship);
   v3d.land.cn = 1e9;                                   // wymuś budowę lądu
   encForTimeOfDay(cfg.tod);
+  route.refresh();
   chart.follow = true; $('followBtn').classList.add('on');
   chart.setView(runInfo.lat0, runInfo.lon0, 14);
   $('eWDir').value = cfg.wDir; $('eWKn').value = cfg.wKn; $('eCDir').value = cfg.cDir; $('eCKn').value = cfg.cKn; $('eDepth').value = cfg.depth; $('eTr').value = cfg.trN;
@@ -251,6 +254,7 @@ function initSim() {
     chart.follow = true; $('followBtn').classList.add('on');
   };
   layerPicker($('layersBridge'), chart);
+  route = new RoutePlanner(chart, $('routePanel'), $('routeBtn'), notify);
 
   // czas
   $('runBtn').onclick = () => run({ running: !sim.st.running });
@@ -294,7 +298,7 @@ function initSim() {
   // środowisko w trakcie
   $('eApply').onclick = () => {
     cfg.wDir = +$('eWDir').value; cfg.wKn = +$('eWKn').value; cfg.cDir = +$('eCDir').value; cfg.cKn = +$('eCKn').value; cfg.depth = +$('eDepth').value; saveCfg();
-    env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth }); v3d.setWind(cfg.wDir);
+    env({ windKn: cfg.wKn, windDirDeg: cfg.wDir, currentKn: cfg.cKn, currentDirDeg: cfg.cDir, depthM: cfg.depth }); v3d.setWind(cfg.wDir, cfg.wKn);
     const n = +$('eTr').value; if (n !== traffic.count) { runInfo.trN = n; localStorage.setItem('shipsim.run', JSON.stringify(runInfo)); setupTraffic(n, runInfo.seed + 1); }
   };
 
@@ -322,12 +326,14 @@ function applyView() {
 function showRadar() { $('radar').classList.toggle('hidden', !radarOn); $('radarBtn').classList.toggle('on', radarOn); }
 
 const curRud = () => sim.st ? (sim.st.mode === 0 ? sim.st.rudderOrd : sim.st.rudder) : 0;
-function setRudder(r) { r = Math.max(-35, Math.min(35, Math.round(r))); orders({ mode: 0, rudderDeg: r }); if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; } }
+const trackOff = () => { if (sim.st?.track) sim.st.track.on = false; };          // ręczna nastawa wyłącza track control (tak samo w programie)
+function setRudder(r) { trackOff(); r = Math.max(-35, Math.min(35, Math.round(r))); orders({ mode: 0, rudderDeg: r }); if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; } }
 
 // Suwak steru: kliknięcie wybiera najbliższą wartość ze skali (co 5°), przeciąganie ustawia co 1°.
 let rudSending = false, rudNext = null;
 // W trakcie przeciągania kolejna nastawa czeka na przyjęcie poprzedniej, żeby ostatnia zawsze dotarła na końcu.
 async function dragRudder(r) {
+  trackOff();
   if (sim.st) { sim.st.mode = 0; sim.st.rudderOrd = r; showRudder(); }
   rudNext = r;
   if (rudSending) return;
@@ -389,6 +395,7 @@ function toggleAp() {
 }
 function nudgeCourse(d) {
   if (!sim.st) return;
+  trackOff();
   const base = sim.st.mode === 1 ? sim.st.headingOrd : Math.round(sim.st.hdg);
   const h = wrap360(Math.round(base + d));
   orders({ mode: 1, headingDeg: h }); sim.st.mode = 1; sim.st.headingOrd = h;
@@ -403,6 +410,7 @@ function onKey(ev) {
   else if (k === 'ArrowDown') setTelegraph(Math.min(G.TELEGRAPH.length - 1, telIdx + 1));
   else if (k === '0' || k === 'm' || k === 'M') setRudder(0);
   else if (k === 'a' || k === 'A') toggleAp();
+  else if (k === 't' || k === 'T') route.toggleTrack();
   else if (k === '[' || k === '{') nudgeCourse(ev.shiftKey ? -5 : -1);
   else if (k === ']' || k === '}') nudgeCourse(ev.shiftKey ? 5 : 1);
   else if (k === ' ') run({ running: !sim.st.running });
@@ -424,7 +432,7 @@ function onStateUpdate(st) {
   setLabel($('runBtn'), st.running ? '❚❚' : '▶');
   if (document.activeElement !== $('scaleSel')) $('scaleSel').value = String(st.timeScale);
   $('recBtn').classList.toggle('on', st.recording);
-  setLabel($('recLbl'), st.recording ? 'Zapisz' : 'REC');
+  setLabel($('recLbl'), st.recording ? 'Zapis' : 'REC');
   setLabel($('recT'), st.recording ? hms(st.recRows * 0.5).replace(/^00:/, '') : '');
   $('recBtn').title = st.recording ? 'Nagrywanie trwa – kliknij, aby zakończyć i zapisać' : 'Nagrywanie próby';
   $('shipLine').textContent = `▸ ${s.name} · LOA ${fx(s.loa, 0)} m · T ${fx(s.draught, 1)} m · ${st.depthM > 0 ? 'h ' + fx(st.depthM, 1) + ' m' : 'woda głęboka'} · wiatr ${st.windKn > 0.2 ? String(Math.round(st.windDir)).padStart(3, '0') + '° ' + fx(st.windKn, 0) + ' w' : 'cisza'} · prąd ${st.currentKn > 0.05 ? fx(st.currentKn, 1) + ' w' : 'brak'}`;
@@ -442,11 +450,11 @@ function onStateUpdate(st) {
     $('lRoll').textContent = fx(Math.abs(st.rollDeg), 1) + (Math.abs(st.rollDeg) < 0.05 ? '' : st.rollDeg > 0 ? ' P' : ' L');
     $('lPitch').textContent = fx(st.pitchDeg, 2); $('lHeave').textContent = fx(st.heaveM, 2);
   }
-  const ap = st.mode === 1;
-  $('modeTag').textContent = ap ? 'AUTOPILOT' : 'RĘCZNY';
-  setLabel($('apBtn'), ap ? `AP ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.');
+  const ap = st.mode === 1, trk = ap && st.track.on;
+  $('modeTag').textContent = trk ? 'TRACK' : ap ? 'AUTOPILOT' : 'RĘCZNY';
+  setLabel($('apBtn'), ap ? `${trk ? 'TR' : 'AP'} ${String(Math.round(st.headingOrd) % 360).padStart(3, '0')}°` : 'AP wył.');
   $('apBtn').classList.toggle('on', ap);
-  showRudder();
+  showRudder(); route.state(st);
   const exact = Math.abs(G.telegraphSpeed(telIdx, s) - st.speedOrd) < 0.05;
   if (!exact) telIdx = G.telegraphIndex(st.speedOrd, s);
   G.telegraph($('telegraph'), telIdx, exact, st.rpm / Math.max(1, s.maxRpm));
@@ -470,6 +478,7 @@ function drawChartOverlay(ctx, ch) {
   const own = pose(), st = sim.st; if (!st) return;
   const s = sim.ship, night = ch.palette === 'night' || ch.palette === 'dusk';
   const ownC = night ? '#ffb347' : '#1b1b1b';
+  route.draw(ctx, ch, night);
   // ślad
   ch.lineNE(ctx, trail.concat([[own.n, own.e]]), night ? 'rgba(255,180,80,.7)' : 'rgba(30,60,160,.75)', 2);
   // prognoza
@@ -526,7 +535,7 @@ function checkAlerts(own) {
   $('alerts').innerHTML = out.map(([t, c]) => `<div class="${c}">${t}</div>`).join('');
   const msgs = [];
   if (tiles.tilesErr > 8 && tiles.tilesOk === 0) msgs.push('Brak dostępu do kafelków OpenStreetMap – mapa, ląd i echa lądu są niedostępne.');
-  if (sm.status && sm.status.startsWith('znaki nawigacyjne niedostępne')) msgs.push('Pławy z Overpass niedostępne – radar i 3D bez pław (mapa pokazuje je z OpenSeaMap).');
+  if (sm.status) msgs.push(sm.status);
   $('loading').textContent = msgs.join(' ');
 }
 
@@ -611,4 +620,4 @@ startPolling();
 initSim();
 initSetup();
 // dostęp diagnostyczny z konsoli przeglądarki (np. __shipsim.traffic.ships)
-window.__shipsim = { get chart() { return chart; }, get radar() { return radar; }, get v3d() { return v3d; }, traffic, sim, pose, tiles, geo };
+window.__shipsim = { get chart() { return chart; }, get radar() { return radar; }, get v3d() { return v3d; }, traffic, sim, pose, tiles, geo, marks: sm, get route() { return route; } };

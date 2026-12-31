@@ -14,6 +14,7 @@ export class Chart {
     this.overlay = null;            // funkcja (ctx, chart) rysująca warstwy
     this.onClick = opts.onClick || null;
     this.onUserPan = opts.onUserPan || null;
+    this.tool = null;               // narzędzie przejmujące mysz: { down(x, y, ev) -> bool, move(x, y), up(), menu(x, y) -> bool }
     this.cursor = null;
     this.dirty = true;
     onTile(() => { this.dirty = true; });
@@ -55,12 +56,18 @@ export class Chart {
 
   // ------------------------------------------------------------ mysz
   #bindMouse() {
-    let drag = null;
+    let drag = null, held = false;
     const pos = ev => { const r = this.cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
-    this.cv.addEventListener('pointerdown', ev => { const [x, y] = pos(ev); drag = { x, y, lat: this.lat, lon: this.lon, moved: false }; this.cv.setPointerCapture(ev.pointerId); });
+    this.cv.addEventListener('pointerdown', ev => {
+      const [x, y] = pos(ev);
+      if (this.tool?.down(x, y, ev)) { held = true; this.cv.setPointerCapture(ev.pointerId); return; }
+      if (ev.button) return;
+      drag = { x, y, lat: this.lat, lon: this.lon, moved: false }; this.cv.setPointerCapture(ev.pointerId);
+    });
     this.cv.addEventListener('pointermove', ev => {
       const [x, y] = pos(ev);
       this.cursor = [x, y];
+      if (held) this.tool.move(x, y);
       if (drag) {
         if (Math.hypot(x - drag.x, y - drag.y) > 4) drag.moved = true;
         if (drag.moved) {
@@ -75,9 +82,12 @@ export class Chart {
     });
     this.cv.addEventListener('pointerup', ev => {
       const [x, y] = pos(ev);
+      if (held) { held = false; this.tool.up(); return; }
       if (drag && !drag.moved && this.onClick) this.onClick(...this.unproject(x, y), ev);
       drag = null;
     });
+    this.cv.addEventListener('pointercancel', () => { if (held) { held = false; this.tool.up(); } drag = null; });
+    this.cv.addEventListener('contextmenu', ev => { if (this.tool?.menu(...pos(ev))) ev.preventDefault(); });
     this.cv.addEventListener('pointerleave', () => { this.cursor = null; this.dirty = true; });
     this.cv.addEventListener('wheel', ev => { ev.preventDefault(); const [x, y] = pos(ev); this.zoomBy(-ev.deltaY / 400, x, y); }, { passive: false });
   }

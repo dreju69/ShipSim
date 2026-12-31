@@ -5,12 +5,18 @@
 - **Three.js** (`src/ShipSimLive/wwwroot/lib/three.module.min.js`), © 2010–2024 three.js authors, licencja MIT –
   tekst w `src/ShipSimLive/wwwroot/lib/three.LICENSE`.
 
+## Dane dołączone do repozytorium
+
+- **Znaki nawigacyjne polskich akwenów** (`src/ShipSimLive/wwwroot/dane/znaki_pl.json`): wyciąg z OpenStreetMap,
+  © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licencja [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  Plik tworzy skrypt `narzedzia/pobierz_znaki.mjs`; data danych jest w pliku. Licencja MIT programu go nie obejmuje.
+
 ## Dane pobierane w czasie działania (nie ma ich w repozytorium)
 
 - Mapa: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Kafelki standardowe podlegają
   [zasadom korzystania](https://operations.osmfoundation.org/policies/tiles/); przy intensywnym lub zbiorowym użyciu
   trzeba zmienić adres w `wwwroot/js/tiles.js` na własny serwer kafelków.
-- Znaki nawigacyjne: [OpenSeaMap](https://www.openseamap.org/) oraz dane OpenStreetMap przez Overpass API.
+- Znaki nawigacyjne: [OpenSeaMap](https://www.openseamap.org/) oraz, poza polskimi akwenami, dane OpenStreetMap przez Overpass API.
 - Podkłady do wyboru: styl HOT (OpenStreetMap France) i [OpenTopoMap](https://opentopomap.org/) (CC-BY-SA).
 
 ## Dane statków

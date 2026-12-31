@@ -14,7 +14,7 @@ ZAKOŃCZENIE: zamknij czarne okno albo kliknij „Zakończ program” na ekranie
 Nie trzeba instalować .NET. Mapa wymaga internetu.
 
 NAGRANIA
-Przycisk REC na mostku włącza nagrywanie, a „Zapisz” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
+Przycisk REC na mostku włącza nagrywanie, a „Zapis” w tym samym miejscu je kończy. Wyjście z mostka, nowy start,
 zmiana statku i „Zakończ program” też zapisują nagranie. Odtwarza się je na stronie „Analiza nagrań”.
 Pliki trafiają do folderu „nagrania” obok ShipSim.exe. Gdy nie wolno tam pisać (np. w Program Files),
 trafiają do ShipSim\nagrania w Twoim folderze użytkownika. Dokładne miejsce pokazuje strona „Analiza nagrań”.

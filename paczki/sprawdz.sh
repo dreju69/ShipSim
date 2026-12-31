@@ -30,11 +30,14 @@ gotowe() { for _ in $(seq 20); do [ "$(get $U/api/app | json j.recPending)" = fa
 U=http://localhost:5080
 start; P1=$!; wait_up $U; ok "start: $(get $U/api/app)"
 get $U/ | grep -q 'ShipSim 2027'; get $U/js/main.js >/dev/null; get $U/lib/three.module.min.js >/dev/null; get $U/analiza.html >/dev/null; get $U/okno.html >/dev/null
-ok "strona i pliki interfejsu"
+[ "$(get $U/dane/znaki_pl.json | json 'j.znaki.length>500')" = true ]
+ok "strona, pliki interfejsu i znaki nawigacyjne"
 SHIPS="$(get $U/api/ships)"; for S in kcs kontenerowiec_150m kvlcc2 kvlcc2_model_L7 agath alvanith amaranth amazonith amethyst amonith amuleth apatyth_2004 apatyth_2024 aragonith azuryth; do grep -q "\"$S.json\"" <<<"$SHIPS"; done; ok "statki"
 post $U/api/reset '{"speedKn":15,"headingDeg":0}'; post $U/api/rec/start '{"name":"test_paczki"}'
 post $U/api/orders '{"mode":0,"rudderDeg":20}'; post $U/api/sim '{"running":true,"timeScale":20}'; sleep 3
 get $U/api/state | cut -c1-160; echo
+post $U/api/track '{"on":true,"points":[[1000,0],[9000,0],[9000,9000]],"radiusM":2000}' | grep -q true; sleep 1
+[ "$(get $U/api/state | json 'j.track.on && j.mode===1')" = true ]; ok "track control"
 start; P2=$!; wait $P2; ok "drugie uruchomienie nie tworzy drugiego serwera"
 
 gotowe; get $U/api/app; echo
@@ -62,5 +65,10 @@ node -e 'require("http").createServer((q,r)=>r.end("inny program")).listen(5080,
 for _ in $(seq 40); do get http://127.0.0.1:5080/ 2>/dev/null | grep -q "inny program" && break; sleep 0.5; done
 get http://127.0.0.1:5080/ | grep -q "inny program"
 start; P3=$!; wait_up http://localhost:5081; ok "port 5080 zajęty -> 5081"
+post http://localhost:5081/api/quit '{"quit":true}' >/dev/null; wait $P3; kill $N; wait $N 2>/dev/null || true
+# inny program na wszystkich adresach (*:5080) – tak nasłuchuje np. EcdisSim
+node -e 'require("http").createServer((q,r)=>r.end("inny program")).listen(5080)' & N=$!
+for _ in $(seq 40); do get http://127.0.0.1:5080/ 2>/dev/null | grep -q "inny program" && break; sleep 0.5; done
+start; P3=$!; wait_up http://localhost:5081; get http://localhost:5080/ | grep -q "inny program"; ok "port *:5080 zajęty -> 5081"
 post http://localhost:5081/api/quit '{"quit":true}' >/dev/null; wait $P3; kill $N
 ok "wszystko"

@@ -76,6 +76,7 @@ public static class SimWorld
         PendingEnv = Env;
         Time = 0.0; StepCount = 0; ApInt = 0.0;
         Recording = false; Rec = new List<TrialRow>();
+        TrackControl.Reset();
     }
 
     // Zmiana prądu: prędkość NAD DNEM pozostaje ciągła, skokowo zmienia się prędkość po wodzie.
@@ -107,6 +108,7 @@ public static class SimWorld
     {
         if (StepCount % RecordEvery == 0)
         {
+            TrackControl.Update();
             Ord = PendingOrd;
             if (PendingEnv.CurrentSpeed != Env.CurrentSpeed || PendingEnv.CurrentDir != Env.CurrentDir ||
                 PendingEnv.WindSpeed != Env.WindSpeed || PendingEnv.WindDir != Env.WindDir ||

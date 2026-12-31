@@ -18,6 +18,11 @@ const SPOKES = 1024, ROT_S = 2.5, TAU = 3.2;
 const resFor = size => size <= 520 ? [512, 256] : size <= 800 ? [800, 512] : [1024, 512];
 const MIN_EXT = 256;            // najmniejsze echo celu: 1/256 zakresu
 
+// opis znaku z OpenStreetMap pod wierszem tabeli (nazwy z mapy to obcy tekst, więc idą przez esc)
+const KIND = { buoy: 'pława', beacon: 'stawa', light: 'światło', lighthouse: 'latarnia' };
+const markLabel = m => KIND[m.kind] + (m.name ? ' ' + m.name : '');
+const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
 export class Radar {
   constructor(root, getOwn) {
     this.root = root; this.getOwn = getOwn;
@@ -26,7 +31,8 @@ export class Radar {
     this.seaState = 2; this.rainAmt = 0;
     this.ebl = [{ on: false, b: 30 }, { on: false, b: 300 }]; this.vrm = [{ on: false, r: 0.5 }, { on: false, r: 1 }];
     this.sel = null;              // 'e0','e1','v0','v1' – element sterowany myszą
-    this.arpa = []; this.nextId = 1;
+    this.arpa = []; this.nextId = 1;      // cel: { id, s: statek albo znak, kind: 'ship' | 'mark', ... }
+    this.refs = []; this.nextRef = 1; this.placing = false;   // ręczne punkty odniesienia { id, n, e }
     this.stamp = new Float32Array(SPOKES).fill(-1e9);
     this.ui = 1;                  // powiększenie opisów i symboli
     this.ant = 0; this.lastT = performance.now() / 1000;
@@ -64,6 +70,7 @@ export class Radar {
           <button data-a="e0">EBL1</button><button data-a="v0">VRM1</button><button data-a="e1">EBL2</button><button data-a="v1">VRM2</button>
           <button data-a="ais"></button><button data-a="vect"></button><button data-a="tv"></button><button data-a="cpa"></button>
           <button data-a="trails"></button>
+          <button data-a="ref" title="Punkt odniesienia: kliknij, a potem wskaż na radarze np. cypel albo główkę falochronu">PKT LĄD</button>
         </div>
         <div class="rad-sliders">
           <label>GAIN <input type="range" min="0" max="1" step="0.01" data-s="gain"></label>
@@ -71,8 +78,8 @@ export class Radar {
           <label>RAIN <input type="range" min="0" max="1" step="0.01" data-s="rain"></label>
         </div>
         <div class="rad-alarm"></div>
-        <table class="rad-tgt"><thead><tr><th>#</th><th>NAM</th><th>ODL</th><th>COG</th><th>SOG</th><th>CPA</th><th>TCPA</th></tr></thead><tbody></tbody></table>
-        <div class="rad-hint">Kliknij echo, aby śledzić cel (ARPA). EBL/VRM: kliknij przycisk, potem przeciągnij po ekranie.</div>
+        <table class="rad-tgt"><thead><tr><th>#</th><th>NAM</th><th>ODL</th><th>COG</th><th>SOG</th><th>CPA</th><th>TCPA</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="rad-hint">Kliknij echo statku, pławy, stawy albo latarni, aby je śledzić (ARPA). PKT LĄD: kliknij przycisk, potem miejsce na brzegu. EBL/VRM: kliknij przycisk, potem przeciągnij po ekranie.</div>
         </div>
       </div>`;
     const q = s => this.root.querySelector(s);
@@ -82,6 +89,12 @@ export class Radar {
     this.root.querySelectorAll('[data-s]').forEach(el => { el.value = this[el.dataset.s]; el.oninput = () => { this[el.dataset.s] = +el.value; }; });
     this.root.querySelectorAll('[data-a]').forEach(el => el.onclick = () => this.#act(el.dataset.a));
     q('.rad-min').onclick = () => this.root.classList.toggle('collapsed');
+    // tabela rysuje się co pół sekundy, więc usuwanie działa od razu na wciśnięcie, a nie na kliknięcie
+    q('.rad-tgt').addEventListener('pointerdown', ev => {
+      const k = ev.target.dataset.del; if (!k) return;
+      if (k[0] === 'R') this.refs = this.refs.filter(p => 'R' + p.id !== k); else this.arpa = this.arpa.filter(a => String(a.id) !== k);
+      this._tblT = 0;
+    });
     this.#labels();
 
     let drag = null;
@@ -90,11 +103,12 @@ export class Radar {
     this.ovl.addEventListener('pointermove', ev => {
       const [x, y, R] = pos(ev);
       this.cursor = [x, y, R];
-      if (drag && this.sel && (drag.moved || Math.hypot(x - drag.p[0], y - drag.p[1]) > 3)) { drag.moved = true; this.#setSel(x, y, R); }
+      if (drag && this.sel && !this.placing && (drag.moved || Math.hypot(x - drag.p[0], y - drag.p[1]) > 3)) { drag.moved = true; this.#setSel(x, y, R); }
     });
     this.ovl.addEventListener('pointerup', ev => {
       const [x, y, R] = pos(ev);
-      if (drag && !drag.moved) { if (!this.#acquire(x, y, R) && this.sel) this.#setSel(x, y, R); }
+      if (drag && !drag.moved && this.placing) this.#placeRef(x, y, R);
+      else if (drag && !drag.moved) { if (!this.#acquire(x, y, R) && this.sel) this.#setSel(x, y, R); }
       drag = null;
     });
     this.ovl.addEventListener('pointerleave', () => { this.cursor = null; });
@@ -113,6 +127,7 @@ export class Radar {
     set('tv', this.trueVec ? 'TRUE' : 'REL');
     set('cpa', `CPA ${fx(this.cpaLim, 1)}`);
     set('trails', this.trails ? `TRAILS ${this.trails}m` : 'TRAILS OFF', this.trails);
+    this.root.querySelector('[data-a="ref"]').classList.toggle('sel', this.placing);
     ['e0', 'e1', 'v0', 'v1'].forEach(k => {
       const it = k[0] === 'e' ? this.ebl[+k[1]] : this.vrm[+k[1]];
       const b = this.root.querySelector(`[data-a="${k}"]`); b.classList.toggle('on', it.on); b.classList.toggle('sel', this.sel === k);
@@ -129,7 +144,8 @@ export class Radar {
     else if (a === 'tv') this.trueVec = !this.trueVec;
     else if (a === 'cpa') this.cpaLim = cyc([0.1, 0.2, 0.5, 1, 2], this.cpaLim);
     else if (a === 'trails') this.trails = cyc([0, 3, 6, 12], this.trails);
-    else if (a === 'clr') this.arpa = [];
+    else if (a === 'clr') { this.arpa = []; this.refs = []; this.placing = false; }
+    else if (a === 'ref') this.placing = !this.placing;
     else if (/^[ev]\d$/.test(a)) {
       const it = a[0] === 'e' ? this.ebl[+a[1]] : this.vrm[+a[1]];
       if (this.sel === a) { it.on = false; this.sel = null; } else { it.on = true; this.sel = a; }
@@ -147,18 +163,30 @@ export class Radar {
     if (this.sel[0] === 'e') this.ebl[+this.sel[1]].b = b; else this.vrm[+this.sel[1]].r = Math.min(this.range, r);
   }
 
+  // punkt na lądzie (albo gdziekolwiek): stałe miejsce wskazane na ekranie
+  #placeRef(x, y, R) {
+    const own = this.getOwn(), d = Math.hypot(x, y) / R * this.range * NM; if (!own || Math.hypot(x, y) > R) return;
+    const b = Math.atan2(x, -y) + this.upBrg(own) * D2R;
+    this.refs.push({ id: this.nextRef++, n: own.n + d * Math.cos(b), e: own.e + d * Math.sin(b) });
+    this.placing = false; this._tblT = 0; this.#labels();
+  }
+
+  // nowy przebieg: cele i punkty z poprzedniego nie mają już sensu
+  reset() { this.arpa = []; this.refs = []; this.nextId = this.nextRef = 1; this.placing = false; this._tblT = 0; this.#labels(); }
+
   #acquire(x, y, R) {
     const own = this.getOwn(); if (!own) return false;
     const up = this.upBrg(own) * D2R, scale = R / (this.range * NM);
-    let best = null, bd = 14 * this.ui;
-    for (const s of traffic.ships) {
+    let best = null, kind = '', bd = 14 * this.ui;
+    for (const [list, k] of [[traffic.ships, 'ship'], [marks, 'mark']]) for (const s of list) {
+      if (s.n == null) continue;
       const dn = s.n - own.n, de = s.e - own.e;
       const a = Math.atan2(de, dn) - up, d = Math.hypot(dn, de) * scale;
       const px = Math.sin(a) * d, py = -Math.cos(a) * d, dd = Math.hypot(px - x, py - y);
-      if (dd < bd) { bd = dd; best = s; }
+      if (dd < bd && d <= R) { bd = dd; best = s; kind = k; }
     }
     if (!best) return false;
-    if (!this.arpa.find(t => t.s === best)) this.arpa.push({ id: this.nextId++, s: best, samples: [], vn: 0, ve: 0, lastPlot: -1 });
+    if (!this.arpa.find(t => t.s === best)) this.arpa.push({ id: this.nextId++, s: best, kind, samples: [], vn: 0, ve: 0, lastPlot: -1 });
     return true;
   }
 
@@ -295,7 +323,7 @@ export class Radar {
     const t = own.t;
     for (const a of this.arpa) {
       const s = a.s;
-      if (!traffic.ships.includes(s)) { a.lost = true; continue; }
+      if (a.kind === 'ship' && !traffic.ships.includes(s)) { a.lost = true; continue; }
       const [, r] = brgDist(own.n, own.e, s.n, s.e);
       if (r > this.range * NM * 1.05 && r > 3 * NM) { a.lost = true; }
       if (performance.now() / 1000 - (a.lastPlot || 0) < ROT_S) continue;
@@ -383,18 +411,27 @@ export class Radar {
       const ready = a.age > 30;
       const c = cpa(own.n, own.e, ovn, ove, a.n, a.e, a.vn, a.ve);
       a.cpa = c.cpa / NM; a.tcpa = c.tcpa / 60;
-      a.danger = ready && a.cpa < this.cpaLim && a.tcpa > 0 && a.tcpa < 12;
+      a.danger = a.kind === 'ship' && ready && a.cpa < this.cpaLim && a.tcpa > 0 && a.tcpa < 12;
       if (a.danger) alarm.push(a.id);
       ctx.strokeStyle = a.danger ? (blink ? '#ff4d4d' : '#ffb0b0') : '#ffffff'; ctx.lineWidth = 1.4;
       if (!ready) { ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       else if (a.danger) { ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 9, y + 6); ctx.lineTo(x - 9, y + 6); ctx.closePath(); ctx.stroke(); }
+      else if (a.kind === 'mark') { ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.closePath(); ctx.stroke(); }
       else { ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.stroke(); }
       if (ready) {
         const T = this.vectMin * 60;
         const [ex, ey] = this.trueVec ? scrNE(a.n + a.vn * T, a.e + a.ve * T) : scrNE(a.n + (a.vn - ovn) * T, a.e + (a.ve - ove) * T);
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
       }
-      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.fillText(String(a.id), x + 10, y - 8);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.fillText(a.kind === 'mark' && a.s.name ? `${a.id} ${a.s.name}` : String(a.id), x + 10, y - 8);
+    }
+    // ręczne punkty odniesienia: nieruchome, bez alarmu
+    for (const p of this.refs) {
+      const c = cpa(own.n, own.e, ovn, ove, p.n, p.e, 0, 0); p.cpa = c.cpa / NM; p.tcpa = c.tcpa / 60;
+      const [x, y] = scrNE(p.n, p.e); if (Math.hypot(x - cx, y - cy) > R) continue;
+      ctx.strokeStyle = ctx.fillStyle = '#7fd4ff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillText('R' + p.id, x + 10, y - 8);
     }
     // napisy
     ctx.fillStyle = col; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
@@ -414,6 +451,7 @@ export class Radar {
     if (this.cursor) {
       const [x, y, Rc] = this.cursor;
       const b = wrap360(Math.atan2(x, -y) * R2D + up), r = Math.hypot(x, y) / Rc * this.range;
+      if (this.placing) { ctx.textAlign = 'center'; ctx.fillText('Wskaż punkt odniesienia', W / 2, H - 19); }
       if (r <= this.range) { ctx.textAlign = 'center'; ctx.fillText(`${fx(b, 1)}°  ${fx(r, 2)} NM`, W / 2, H - 6); }
     }
     // przemiatanie
@@ -425,12 +463,15 @@ export class Radar {
     if (!this._tblT || performance.now() - this._tblT > 500) {
       this._tblT = performance.now();
       const tb = this.root.querySelector('.rad-tgt tbody');
+      const near = o => `<td>${fx(o.cpa, 2)}</td><td>${o.tcpa < 0 ? '—' : fx(o.tcpa, 1)}</td>`;
+      const row = (id, b, d, rest, danger) => `<tr class="${danger ? 'danger' : ''}"><td>${id}</td><td>${fx(b, 1)}°</td><td>${fx(d / NM, 2)}</td>${rest}<td><button class="mini" data-del="${id}" title="Usuń">×</button></td></tr>`;
       tb.innerHTML = this.arpa.map(a => {
         const [b, d] = brgDist(own.n, own.e, a.n, a.e), ready = a.age > 30;
         const sog = Math.hypot(a.vn, a.ve) / KN, cog = wrap360(Math.atan2(a.ve, a.vn) * R2D);
-        return `<tr class="${a.danger ? 'danger' : ''}"><td>${a.id}</td><td>${fx(b, 1)}°</td><td>${fx(d / NM, 2)}</td>` +
-          (ready ? `<td>${fx(cog, 0)}°</td><td>${fx(sog, 1)}</td><td>${fx(a.cpa, 2)}</td><td>${a.tcpa < 0 ? '—' : fx(a.tcpa, 1)}</td>` : `<td colspan="4">pozyskiwanie…</td>`) + '</tr>';
-      }).join('');
+        const fix = a.kind === 'mark' && sog < 1;              // kurs nieruchomego znaku to sam szum pomiaru
+        return row(a.id, b, d, ready ? `<td>${fix ? '—' : fx(cog, 0) + '°'}</td><td>${fx(sog, 1)}</td>` + near(a) : '<td colspan="4">pozyskiwanie…</td>', a.danger)
+          + (a.kind === 'mark' ? `<tr class="nm"><td></td><td colspan="7">${esc(markLabel(a.s))}</td></tr>` : '');
+      }).join('') + this.refs.map(p => row('R' + p.id, ...brgDist(own.n, own.e, p.n, p.e), '<td>—</td><td>—</td>' + near(p))).join('');
       const al = this.root.querySelector('.rad-alarm');
       al.textContent = alarm.length ? `ALARM CPA/TCPA: cel ${alarm.join(', ')}` : '';
       al.classList.toggle('on', alarm.length > 0);

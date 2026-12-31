@@ -10,43 +10,44 @@ Visual Studio: otworzyć `ShipSimLive.csproj`, F5 – przeglądarka otworzy http
 Wiersz poleceń (w folderze `src/ShipSimLive`):
 
     dotnet run                  symulator, potem otworzyć http://localhost:5080
-    dotnet run -- --kontrola    kontrole przyrządu K0–K8, S1–S4, C1–C7 i próby standardowe statków (wynik: raport_kontrolny.txt)
+    dotnet run -- --kontrola    kontrole przyrządu K0–K8, S1–S4, C1–C7, N1–N3 i próby standardowe statków (wynik: raport_kontrolny.txt)
 
 Folder `ShipSimLive` musi leżeć obok `ShipSim.Core` (odwołanie do `..\ShipSim.Core`).
 
 ## Interfejs ShipSim 2027 (od grudnia 2026)
 
 Strona główna `http://localhost:5080` to nowy mostek w stylu symulatorów pilotowych. Fizyka jest ta sama (serwer C#);
-zmienił się tylko interfejs. Analiza nagrań (w tym samym stylu, z mapą ENC) jest pod `http://localhost:5080/analiza.html`,
-poprzedni interfejs pod `http://localhost:5080/klasyczny.html`.
+zmienił się tylko interfejs. Analiza nagrań (w tym samym stylu, z mapą ENC) jest pod `http://localhost:5080/analiza.html`.
 
 - **Ekran ustawień:** statek, miejsce startu (lista albo kliknięcie na mapie), kurs i prędkość, wiatr, prąd,
   pora dnia, widzialność, stan morza, opady, liczba innych statków.
 - **Mapa w stylu ENC:** kafelki OpenStreetMap przekolorowane na barwy ECDIS (dzień / zmierzch / noc), znaki
   nawigacyjne OpenSeaMap, statek w skali, linia kursu, wektor COG/SOG (6 min), prognoza ruchu na 3 min, ślad,
   cele AIS; orientacja północ / dziób / kurs u góry. **Bez głębokości – mapa nie nadaje się do nawigacji.**
-- **Radar (ARPA):** echa lądu z maski OSM, pławy z OpenStreetMap (Overpass), inne statki, zakłócenia od fal i opadów,
+- **Trasa i track control:** punkty zwrotu klikane na mapie, opis odcinków (kurs, odległość), prowadzenie statku po trasie – patrz niżej.
+- **Radar (ARPA):** echa lądu z maski OSM, pławy z OpenStreetMap, inne statki, zakłócenia od fal i opadów,
   GAIN / SEA / RAIN, zakresy 0,25–24 Mm, H UP / N UP / C UP, EBL i VRM, wektory prawdziwe i względne, ślady,
-  śledzenie celów z CPA/TCPA i alarmem.
+  śledzenie celów z CPA/TCPA i alarmem; śledzenie pław, staw i latarni (bez alarmu) oraz ręczne punkty odniesienia na lądzie.
 - **Osobne okna:** „⧉ Osobne okno” przenosi radar albo mapę do własnego okna przeglądarki (`okno.html`), które można postawić na innym
   monitorze; treść wypełnia całe okno. Panel jest przenoszony, nie kopiowany (`js/windows.js`): kod i stan zostają w oknie głównym,
   więc musi ono być otwarte. Każde okno rysuje się własnym zegarem klatek, dlatego radar i mapa działają także przy zasłoniętym oknie głównym.
-- **Widok 3D (Three.js):** z mostka, ze skrzydeł, na rufę i z zewnątrz; lornetka; morze z falowaniem, odbiciami, pianą i kilwaterem, cienie słońca, ląd z mapy OSM
+- **Widok 3D (Three.js):** z mostka, ze skrzydeł, na rufę i z zewnątrz; lornetka; morze z wypukłymi falami, odbiciami, pianą i kilwaterem, cienie słońca, deszcz (smugi, krople na szybie, chmury, gorsza widzialność), ląd z mapy OSM
   jako płaska rzeźba z drzewami i zabudową, pławy ze światłami, inne statki ze światłami nawigacyjnymi, dzień / zmierzch / noc, mgła.
 - **Przyrządy:** log dopplerowski (prędkość wzdłużna, poprzeczna dziobu i rufy), HDG / COG / SOG / STW / ROT / dryf,
   koło sterowe z suwakiem steru (35° L – 0 – 35° P), telegraf maszynowy (10 pozycji), kompas z autopilotem, wskaźnik prędkości kątowej,
   wskaźnik steru, wiatr pozorny; nagrywanie prób jak dotąd.
 
 Co jest **tylko obrazem** (nie wpływa na fizykę): fale i kołysanie w 3D, zakłócenia radaru, ruch innych statków
-(stała prędkość, omijanie lądu – bez modelu hydrodynamicznego). Kontakt z lądem i kolizja są tylko sygnalizowane.
+(stała prędkość, omijanie lądu – bez modelu hydrodynamicznego). Fale w 3D mają wysokość znaczącą od 0 do 5 m dla stanów 0–6 i biegną z wiatrem;
+kołysanie zależy od długości i szerokości statku, jest wzmocnione, żeby było widoczne, i nie wchodzi do nagrań. Kontakt z lądem i kolizja są tylko sygnalizowane.
 Maska lądu powstaje z kolorów mapy OSM. Granice administracyjne, obszary chronione, strefy niebezpieczne i podpisy
 na wodzie są z niej usuwane, ale mosty nad wodą nadal mogą dać fałszywy alarm.
 
-Interfejs potrzebuje internetu (tile.openstreetmap.org, tiles.openseamap.org, overpass-api.de). Bez sieci działa
-fizyka i przyrządy, ale mapa, ląd w 3D, echa lądu i pławy są puste. Biblioteka Three.js (licencja MIT) jest w `wwwroot/lib`.
+Interfejs potrzebuje internetu (tile.openstreetmap.org, tiles.openseamap.org, a poza polskimi akwenami także overpass-api.de). Bez sieci działa
+fizyka i przyrządy, ale mapa, ląd w 3D i echa lądu są puste. Biblioteka Three.js (licencja MIT) jest w `wwwroot/lib`.
 
 Kod interfejsu: `wwwroot/index.html`, `style.css`, `js/` – `main.js` (całość i sterowanie), `chart.js` (mapa),
-`radar.js`, `windows.js` (osobne okna radaru i mapy), `view3d.js`, `water.js` (morze, odbicia, piana, kilwater), `shipmodels.js` (modele 3D statków: ekran startowy i widok 3D), `trafficmodels.js` (modele statków obcych), `shippreview.js` (podgląd statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (Overpass),
+`radar.js`, `windows.js` (osobne okna radaru i mapy), `view3d.js`, `water.js` (morze, odbicia, piana, kilwater), `waves.js` (fale i kołysanie), `rain.js` (deszcz), `shipmodels.js` (modele 3D statków: ekran startowy i widok 3D), `trafficmodels.js` (modele statków obcych), `shippreview.js` (podgląd statku na ekranie startowym), `instruments.js`, `traffic.js`, `tiles.js` (kafelki i maska lądu), `seamarks.js` (znaki nawigacyjne), `route.js` (planowanie trasy),
 `sim.js` (łączność z serwerem), `geo.js` (współrzędne). Punkt startu na mapie zna tylko interfejs – fizyka liczy
 w metrach od punktu (0, 0), tak jak wcześniej.
 
@@ -135,6 +136,23 @@ daje się zatrzymać ręcznie sterem przeciwnym 35°, ale **autopilot (limit 20�
 
 Nastawy i zmiany środowiska wchodzą w życie na taktach co 0,5 s – tych samych, na których zapisuje się nagranie.
 
+## Trasa i track control
+
+Punkty zwrotu klika się na mapie (przycisk „Trasa”). Zapisują się w przeglądarce jako szerokość i długość. Geometrię liczy program
+(`Sim/RoutePath.cs`, adres `/api/route/plan`): odcinki proste i łuk o zadanym promieniu styczny do obu odcinków. Gdy dwa łuki nie mieszczą się
+na odcinku, promień maleje; poniżej 3 długości statku interfejs ostrzega. Kursy i odległości są liczone na płaszczyźnie lokalnej, tej samej, w której płynie statek.
+
+Track control (`Sim/TrackControl.cs`) to pętla zewnętrzna wywoływana co 0,5 s. Ster dobiera dotychczasowy autopilot kursowy, a track control podaje mu kurs:
+
+- kurs drogi brany z miejsca, do którego statek dopłynie po czasie `ApKd/ApKp + 0,75 L/U` (stąd wejście w zwrot przed łukiem),
+- poprawka na odchylenie w bok: arctg(odchylenie / 5 L), najwyżej 45°,
+- poprawka na znos od wiatru i prądu z trójkąta prądowego; znos jest mierzony tylko poza zwrotem.
+
+Prędkości nie zmienia. Wyłącza go każda nastawa steru, kursu lub trybu, ruch wstecz i koniec trasy (autopilot trzyma wtedy kurs).
+W nagraniu przebieg jest zapisany jako autopilot ze zmiennym kursem zadanym, więc format pliku się nie zmienił i nagranie daje się przeliczyć ponownie.
+Kontrole N1–N3 płyną trasą ze zwrotami 40°, 90° i 60° każdym statkiem, na wodzie spokojnej oraz z wiatrem 12 m/s i prądem 1,5 w.
+Trasa nie jest sprawdzana pod kątem lądu, głębokości ani innych statków.
+
 ## Nagrania
 
 Przycisk „Nagrywaj” zapisuje próbę do `nagrania/<data>_<nazwa>.csv`: stan, ster i obroty, nastawy,
@@ -152,8 +170,7 @@ wektor COG, przyrządy w chwili kursora), suwak czasu i odtwarzanie (spacja, str
 punktu (0,0) w nagłówku nagrania (`# poczatek_geo: lat=...; lon=...`); nagrania bez tego wiersza stawiane są w ostatnio
 używanym miejscu i można je przenieść kliknięciem na mapie (zapamiętywane w przeglądarce). Fizyka położenia nie używa.
 
-Widok klasyczny (`klasyczny.html`):  tor na mapie, suwak czasu i odtwarzanie, sześć wykresów ze wspólnym kursorem
-(kurs, prędkość, ster, prędkość kątowa, dryf, obroty) oraz wskaźniki próby: wysunięcie, przesunięcie
+Wskaźniki próby: wysunięcie, przesunięcie
 boczne, średnica taktyczna i ustalona, czasy do 90/180/360°. Przy każdym otwarciu program przelicza
 nagranie ponownie od pierwszego wiersza i pokazuje różnicę względem zapisu. W nagłówku nagrania jest plik statku;
 jeśli jego dane zmieniły się od czasu próby, kontrola pokaże niezgodność (dotyczy to nagrań sprzed 16 XI 2026 wieczorem,
@@ -165,13 +182,14 @@ bo wyporność KVLCC2 została poprawiona z 312 600 na opublikowane 312 622 m³)
     statki/*.json             dane statków
     Sim/SimWorld.cs           cały stan symulacji i krok
     Sim/Autopilot.cs, Engine.cs, Orders.cs
+    Sim/RoutePath.cs, TrackControl.cs  geometria trasy i prowadzenie po niej
     Recording/TrialFile.cs    zapis, odczyt, ponowne przeliczenie
     Recording/RecStore.cs     folder nagrań: obok programu albo zapasowy
     Recording/TrialAnalysis.cs wskaźniki próby
-    SelfTest.cs, SelfTest6.cs  kontrole K0–K8, S1–S4, T oraz C1–C7 (6 DOF)
+    SelfTest.cs, SelfTest6.cs, SelfTestTrack.cs  kontrole K0–K8, S1–S4, T, C1–C7 (6 DOF), N1–N3 (trasa)
     wwwroot/index.html, js/    interfejs ShipSim 2027 (mapa, radar, 3D, przyrządy)
     wwwroot/analiza.html, analiza.css, js/analysis.js  analiza nagrań na mapie ENC
-    wwwroot/klasyczny.html, app.js poprzedni interfejs
+    wwwroot/dane/znaki_pl.json znaki nawigacyjne polskich akwenów (tworzy je narzedzia/pobierz_znaki.mjs)
 
     ../ShipSim.Core/Environment/   wiatr, prąd, płytka woda
 
